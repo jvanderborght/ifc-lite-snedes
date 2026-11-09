@@ -11,6 +11,8 @@
  * set.json:
  *   {
  *     "snedes": [ { "naam": "B", "vlak": "z=1000", "tags": "^00" }, ... ],   // tags: regex on element name
+ *     // or per section "oorsprong": [0, 0, 1000], "normaal": [0, 0, -1] (IFC world mm, view
+ *     // direction): then the same file also loads in the viewer's Sections panel ("load list").
  *     "sjabloon": "@(Name)[ / MV: @(Additional information.Information|Description)]",
  *     "teksthoogte": 150, "diepte": 0, "tussenruimte": 10000, "plannen": "rij",
  *     "hoogtegroepen": { "ankers": "TIE DOWN" }                             // --hoogtes: regex on part name
@@ -36,7 +38,15 @@ if (!setPad || !uitMap || !modellen.length) {
 }
 const set = JSON.parse(await readFile(setPad, 'utf8'));
 const diepte = Number(set.diepte ?? 0);
-const vlakken = set.snedes.map((s) => vlakUitTekst(`${s.naam}:${s.vlak}`, diepte));
+// Either "vlak": "z=1000", or "oorsprong" + "normaal" (IFC world mm; the format the viewer's Sections panel also loads).
+const vlakken = set.snedes.map((s) => (s.vlak
+  ? vlakUitTekst(`${s.naam}:${s.vlak}`, s.diepte ?? diepte)
+  : {
+    naam: s.naam,
+    oorsprong: { x: s.oorsprong[0], y: s.oorsprong[1], z: s.oorsprong[2] },
+    normaal: { x: s.normaal[0], y: s.normaal[1], z: s.normaal[2] },
+    diepte: s.diepte ?? diepte,
+  }));
 const perSnede = Object.fromEntries(set.snedes.filter((s) => s.tags).map((s) => [s.naam, s.tags]));
 await mkdir(uitMap, { recursive: true });
 
