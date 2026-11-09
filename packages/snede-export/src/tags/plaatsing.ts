@@ -217,12 +217,20 @@ export function tagAnnotaties(geplaatst: GeplaatsteTekening[], opties: TagOpties
       const m = opElement(midden(segmenten, graden), segmenten, 3 * h);
       const p0 = { x: m.x + d.x, y: m.y + d.y };
       // Overlaps an earlier tag (parallel walls side by side): slide along the
-      // element by one tag length at a time, alternating sides; else keep the centre.
+      // element by one tag length at a time, alternating sides; a floor or roof
+      // tag may also move up or down by one tag height. Else keep the centre.
       const r = (graden * Math.PI) / 180;
-      const stap = Math.max(...element.tekst.split('\n').map((x) => tekstbreedte(x, h))) + 1.2 * h;
+      const u = { x: Math.cos(r), y: Math.sin(r) };
+      const w = { x: -u.y, y: u.x };
+      const regels = element.tekst.split('\n');
+      const stap = Math.max(...regels.map((x) => tekstbreedte(x, h))) + 1.2 * h;
+      const stapW = (1 + (regels.length - 1) * 1.6) * h + 1.2 * h;
+      const pogingen: [number, number][] = element.vlak
+        ? [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0], [0, 2], [0, -2], [2, 0], [-2, 0]]
+        : [[0, 0], [1, 0], [-1, 0], [2, 0], [-2, 0]];
       let p = p0;
-      for (const k of [0, 1, -1, 2, -2]) {
-        const kandidaat = { x: p0.x + Math.cos(r) * k * stap, y: p0.y + Math.sin(r) * k * stap };
+      for (const [ku, kw] of pogingen) {
+        const kandidaat = { x: p0.x + u.x * ku * stap + w.x * kw * stapW, y: p0.y + u.y * ku * stap + w.y * kw * stapW };
         if (!geplaatsteKaders.some((g) => overlappen(g, tagKader(element.tekst, kandidaat, graden, h)))) { p = kandidaat; break; }
       }
       geplaatsteKaders.push(tagKader(element.tekst, p, graden, h));

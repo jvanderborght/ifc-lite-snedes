@@ -122,6 +122,17 @@ describe('tagAnnotaties', () => {
     const t = tagAnnotaties([g4], { onderdelen: new Map([[51, rand1]]), perSnede: { P: '^DR' } }).find((x) => x.soort === 'tekst') as { p: { x: number; y: number } };
     expect(Math.min(t.p.y, 6000 - t.p.y, t.p.x, 10_000 - t.p.x)).toBeLessThanOrEqual(100);
   });
+  it('moves a floor tag up rather than sideways when two floors share a centre line', () => {
+    const v1: TagElement = { elementId: 6, naam: '01F41', tekst: '01F41 / MV: 11', vlak: true };
+    const v2: TagElement = { elementId: 7, naam: '01F41-S-3', tekst: '01F41-S-3 / MV: 11', vlak: true };
+    const [g5] = legBladAan([{ vlak: vlakUitTekst('P:z=2950', 400), lijnen: [...rand(61, 0, 0, 3000, 2000), ...rand(71, 3000, 0, 6000, 2000)].map((l) => ({ ...l, soort: 'zicht' as const })) }], { plannen: 'wereld' });
+    // Wide text at a small spacing: side by side they would overlap.
+    const t = tagAnnotaties([g5], { onderdelen: new Map([[61, v1], [71, v2]]), perSnede: { P: '^01F' }, teksthoogte: 400 })
+      .filter((x) => x.soort === 'tekst') as { p: { x: number; y: number } }[];
+    expect(t[0].p).toEqual({ x: 1500, y: 1000 });
+    expect(t[1].p.x).toBe(4500);
+    expect(t[1].p.y).not.toBe(1000);
+  });
   it('stacks the lines of a multi-line tag inside one taller box', () => {
     const a = tagAnnotatie('SR1: 606\nSR2: 510', { x: 0, y: 0 }, 0, 100);
     const t = a.filter((x) => x.soort === 'tekst') as { waarde: string; p: { x: number; y: number } }[];

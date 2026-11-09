@@ -199,7 +199,7 @@ for (const pad of modellen) {
     toon,
     blad: { plannen: set.plannen ?? 'rij', tussenruimte: set.tussenruimte ?? 10000 },
     annotatie: { teksthoogte: set.titelhoogte ?? 500, driehoek: set.driehoek ?? 500 },
-    dxf: { eenheid: 'mm' },
+    dxf: { eenheid: 'mm', zwartWit: set.zwartWit === true },
     herstel: [{ store, idOffset: 0 }],
     tags: { onderdelen, perSnede, onderdelenPerSnede, teksthoogte: set.teksthoogte ?? 150 },
     assen: set.assen === false ? undefined : { lijnen: assen.lijnen, ...(set.assen ?? {}) },

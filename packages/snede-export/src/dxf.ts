@@ -48,9 +48,16 @@ export interface DxfOpties {
    * unit (default 20: lines 63.5 mm apart). Default: no hatching.
    */
   arcering?: { soort: 'ansi31'; schaal?: number } | { soort: 'vol' };
-  /** Black and white: every layer gets ACI 7 (black on white, white on black). Default false. */
+  /**
+   * Black and white: every coloured layer gets ACI 7 (black on white, white
+   * on black); grey and white layers (8, 9, 250-255) keep theirs, so a tag's
+   * white box stays white under its dark text. Default false.
+   */
   zwartWit?: boolean;
 }
+
+/** In black and white, keep achromatic colours (greys and white) and turn the rest into ACI 7. */
+const zw = (aci: number): number => (aci === 8 || aci === 9 || aci >= 250 ? aci : 7);
 
 export const STANDAARD_STREEPPATROON = { streep: 50, gat: 25 } as const;
 
@@ -89,7 +96,7 @@ export function klasseNaam(ifcType: string): string {
 /** Write lines (already in drawing millimetres) to a DXF string. */
 export function schrijfDxf(lijnen: Lijn[], opties: DxfOpties = {}): string {
   const tabel = opties.kleuren ?? STANDAARD_KLEUREN;
-  const kleur = (klasse: string): number => (opties.zwartWit ? 7 : tabel[klasse] ?? 7);
+  const kleur = (klasse: string): number => (opties.zwartWit ? zw(tabel[klasse] ?? 7) : tabel[klasse] ?? 7);
   const eenheid = opties.eenheid ?? 'mm';
   const f = 1 / MM_PER[eenheid];
   const schaal = (p: Punt): Punt => ({ x: p.x * f, y: p.y * f });
@@ -128,7 +135,7 @@ export function schrijfDxf(lijnen: Lijn[], opties: DxfOpties = {}): string {
   }
   for (const a of opties.annotaties ?? []) {
     const stijl = ANNOTATIELAGEN[a.laag];
-    const laag = dxf.laag(stijl.naam, opties.zwartWit ? 7 : stijl.aci, stijl.lijndikte, stijl.lijntype);
+    const laag = dxf.laag(stijl.naam, opties.zwartWit ? zw(stijl.aci) : stijl.aci, stijl.lijndikte, stijl.lijntype);
     if (a.soort === 'lijn') dxf.lijn(schaal(a.a), schaal(a.b), laag);
     else if (a.soort === 'veelhoek') dxf.polylijn(a.punten.map(schaal), true, laag);
     else if (a.soort === 'vlak') dxf.arcering([a.punten.map(schaal)], laag, { soort: 'vol' });

@@ -96,13 +96,14 @@ describe('schrijfDxf', () => {
     expect(lijn.paren.some(([c]) => c === '102')).toBe(false);
   });
 
-  it('writes every layer in ACI 7 in black and white', () => {
-    /** ACI colour (group 62) of the LAYER record with this name. */
-    const laagkleur = (dxf: string, naam: string): string => {
-      const r = dxf.split('\n').map((s) => s.trim());
-      const i = r.findIndex((v, j) => v === naam && r[j - 1] === '2');
-      return r[r.indexOf('62', i) + 1];
-    };
+  /** ACI colour (group 62) of the LAYER record with this name. */
+  const laagkleur = (dxf: string, naam: string): string => {
+    const r = dxf.split('\n').map((s) => s.trim());
+    const i = r.findIndex((v, j) => v === naam && r[j - 1] === '2');
+    return r[r.indexOf('62', i) + 1];
+  };
+
+  it('writes every coloured layer in ACI 7 in black and white', () => {
     const opties = {
       arcering: { soort: 'ansi31' as const },
       annotaties: [{ soort: 'tekst' as const, laag: 'titel' as const, p: { x: 0, y: 0 }, hoogte: 250, waarde: 'A-A' }],
@@ -112,6 +113,18 @@ describe('schrijfDxf', () => {
     expect(laagkleur(kleur, 'ARCERING_IfcWall')).toBe('1');
     const zw = schrijfDxf(vierkant, { ...opties, zwartWit: true, kleuren: { IfcWall: 3 } });
     for (const laag of ['SNEDE_IfcWall', 'ARCERING_IfcWall', 'SNEDETITEL']) expect(laagkleur(zw, laag)).toBe('7');
+  });
+
+  it('keeps grey and white layers in black and white, so a tag box stays white', () => {
+    const tag = [
+      { soort: 'vlak' as const, laag: 'tagvlak' as const, punten: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }] },
+      { soort: 'veelhoek' as const, laag: 'tagkader' as const, punten: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }] },
+      { soort: 'tekst' as const, laag: 'tag' as const, p: { x: 0, y: 0 }, hoogte: 150, waarde: '00E02' },
+    ];
+    const zw = schrijfDxf([], { zwartWit: true, annotaties: tag });
+    expect(laagkleur(zw, 'WANDTAG_VLAK')).toBe('255');
+    expect(laagkleur(zw, 'WANDTAG')).toBe('250');
+    expect(laagkleur(zw, 'WANDTAG_KADER')).toBe('7');
   });
 
   it('escapes non-ASCII text for the ANSI_1252 code page', () => {
