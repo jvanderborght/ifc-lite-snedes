@@ -22,6 +22,8 @@ export type Lijntype = 'Continuous' | 'DASHED';
 
 export interface TekstOpties {
   rotatieGraden?: number;
+  /** Width factor (group 41); 1 when absent. */
+  breedte?: number;
   /** 0 left, 1 centre, 2 right. */
   horizontaal?: 0 | 1 | 2;
   /** 0 baseline, 1 bottom, 2 middle, 3 top. */
@@ -174,6 +176,7 @@ export class DxfR2000 {
       '10', getal(p.x), '20', getal(p.y), '30', '0.0',
       '40', getal(hoogte), '1', tekstwaarde(waarde)];
     if (opties.rotatieGraden) g.push('50', getal(opties.rotatieGraden));
+    if (opties.breedte !== undefined && opties.breedte !== 1) g.push('41', getal(opties.breedte));
     if (h) g.push('72', String(h));
     if (uitgelijnd) g.push('11', getal(p.x), '21', getal(p.y), '31', '0.0');
     g.push('100', 'AcDbText');

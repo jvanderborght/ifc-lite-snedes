@@ -9,7 +9,7 @@ import { schrijfDxf } from '../dxf.js';
 import type { Lijn } from '../genereer.js';
 import { vlakUitTekst } from '../vlak.js';
 import { tagElementen, type TagElement, type TagStore } from './elementen.js';
-import { hoofdrichting, tagAnnotatie, tagAnnotaties, tekstbreedte } from './plaatsing.js';
+import { hoofdrichting, tagAnnotatie, tagAnnotaties, tagKader, tekstbreedte } from './plaatsing.js';
 import { STANDAARD_SJABLOON, vulSjabloon } from './sjabloon.js';
 
 describe('vulSjabloon', () => {
@@ -132,6 +132,14 @@ describe('tagAnnotaties', () => {
     expect(t[0].p).toEqual({ x: 1500, y: 1000 });
     expect(t[1].p.x).toBe(4500);
     expect(t[1].p.y).not.toBe(1000);
+  });
+  it('sizes the box for the text width factor and writes it as group 41', () => {
+    const breed = tagKader('00E02 / MV: 02', { x: 0, y: 0 }, 0, 150);
+    const smal = tagKader('00E02 / MV: 02', { x: 0, y: 0 }, 0, 150, 0.7);
+    const marge = 2 * 0.35 * 150;
+    expect(smal[1].x - smal[0].x - marge).toBeCloseTo(0.7 * (breed[1].x - breed[0].x - marge));
+    const dxf = schrijfDxf([], { tekstbreedte: 0.7, annotaties: tagAnnotatie('00E02', { x: 0, y: 0 }, 0, 150, 0.7) });
+    expect(dxf).toMatch(/\n 41\n0\.7\n/);
   });
   it('stacks the lines of a multi-line tag inside one taller box', () => {
     const a = tagAnnotatie('SR1: 606\nSR2: 510', { x: 0, y: 0 }, 0, 100);

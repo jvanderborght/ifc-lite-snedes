@@ -36,6 +36,8 @@ export interface TagOpties {
   onderdelenPerSnede?: Readonly<Record<string, ReadonlyMap<number, TagElement>>>;
   /** Text height in mm. Default 150 (hsbCAD's default label size). */
   teksthoogte?: number;
+  /** Width factor the text is written with (DxfOpties.tekstbreedte), to size the boxes. Default 1. */
+  breedtefactor?: number;
 }
 
 export const STANDAARD_TAGHOOGTE = 150;
@@ -104,10 +106,10 @@ function midden(segmenten: ReadonlyArray<{ a: Punt; b: Punt }>, graden: number):
 const REGELAFSTAND = 1.6;
 
 /** Frame corners of a tag centred on `p`, counter-clockwise. A '\n' starts a new line. */
-export function tagKader(tekst: string, p: Punt, graden: number, hoogte: number): Punt[] {
+export function tagKader(tekst: string, p: Punt, graden: number, hoogte: number, breedtefactor = 1): Punt[] {
   const regels = tekst.split('\n');
   const marge = 0.35 * hoogte;
-  const hb = Math.max(...regels.map((r) => tekstbreedte(r, hoogte))) / 2 + marge;
+  const hb = Math.max(...regels.map((r) => tekstbreedte(r, hoogte) * breedtefactor)) / 2 + marge;
   const hh = (hoogte + (regels.length - 1) * REGELAFSTAND * hoogte) / 2 + marge;
   const r = (graden * Math.PI) / 180;
   const u = { x: Math.cos(r), y: Math.sin(r) };
@@ -172,8 +174,8 @@ export function opElement(p: Punt, segmenten: ReadonlyArray<{ a: Punt; b: Punt }
 }
 
 /** One tag: white box, red frame, text; in that order so the text ends on top. */
-export function tagAnnotatie(tekst: string, p: Punt, graden: number, hoogte: number): Annotatie[] {
-  const kader = tagKader(tekst, p, graden, hoogte);
+export function tagAnnotatie(tekst: string, p: Punt, graden: number, hoogte: number, breedtefactor = 1): Annotatie[] {
+  const kader = tagKader(tekst, p, graden, hoogte, breedtefactor);
   const regels = tekst.split('\n');
   // Lines stacked across the text direction, the block centred on p, first line on top.
   const r = (graden * Math.PI) / 180;
@@ -192,6 +194,7 @@ export function tagAnnotatie(tekst: string, p: Punt, graden: number, hoogte: num
 /** Tags for every drawing on the sheet. */
 export function tagAnnotaties(geplaatst: GeplaatsteTekening[], opties: TagOpties): Annotatie[] {
   const h = opties.teksthoogte ?? STANDAARD_TAGHOOGTE;
+  const bf = opties.breedtefactor ?? 1;
   const uit: Annotatie[] = [];
   for (const t of geplaatst) {
     const patroon = opties.perSnede[t.vlak.naam];
@@ -223,7 +226,7 @@ export function tagAnnotaties(geplaatst: GeplaatsteTekening[], opties: TagOpties
       const u = { x: Math.cos(r), y: Math.sin(r) };
       const w = { x: -u.y, y: u.x };
       const regels = element.tekst.split('\n');
-      const stap = Math.max(...regels.map((x) => tekstbreedte(x, h))) + 1.2 * h;
+      const stap = Math.max(...regels.map((x) => tekstbreedte(x, h) * bf)) + 1.2 * h;
       const stapW = (1 + (regels.length - 1) * 1.6) * h + 1.2 * h;
       const pogingen: [number, number][] = element.vlak
         ? [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0], [0, 2], [0, -2], [2, 0], [-2, 0]]
@@ -231,10 +234,10 @@ export function tagAnnotaties(geplaatst: GeplaatsteTekening[], opties: TagOpties
       let p = p0;
       for (const [ku, kw] of pogingen) {
         const kandidaat = { x: p0.x + u.x * ku * stap + w.x * kw * stapW, y: p0.y + u.y * ku * stap + w.y * kw * stapW };
-        if (!geplaatsteKaders.some((g) => overlappen(g, tagKader(element.tekst, kandidaat, graden, h)))) { p = kandidaat; break; }
+        if (!geplaatsteKaders.some((g) => overlappen(g, tagKader(element.tekst, kandidaat, graden, h, bf)))) { p = kandidaat; break; }
       }
-      geplaatsteKaders.push(tagKader(element.tekst, p, graden, h));
-      uit.push(...tagAnnotatie(element.tekst, p, graden, h));
+      geplaatsteKaders.push(tagKader(element.tekst, p, graden, h, bf));
+      uit.push(...tagAnnotatie(element.tekst, p, graden, h, bf));
     }
   }
   return uit;

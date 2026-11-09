@@ -199,9 +199,9 @@ for (const pad of modellen) {
     toon,
     blad: { plannen: set.plannen ?? 'rij', tussenruimte: set.tussenruimte ?? 10000 },
     annotatie: { teksthoogte: set.titelhoogte ?? 500, driehoek: set.driehoek ?? 500 },
-    dxf: { eenheid: 'mm', zwartWit: set.zwartWit === true },
+    dxf: { eenheid: 'mm', zwartWit: set.zwartWit === true, tekstbreedte: set.tekstbreedte ?? 1 },
     herstel: [{ store, idOffset: 0 }],
-    tags: { onderdelen, perSnede, onderdelenPerSnede, teksthoogte: set.teksthoogte ?? 150 },
+    tags: { onderdelen, perSnede, onderdelenPerSnede, teksthoogte: set.teksthoogte ?? 150, breedtefactor: set.tekstbreedte ?? 1 },
     assen: set.assen === false ? undefined : { lijnen: assen.lijnen, ...(set.assen ?? {}) },
   });
   if (assen.overgeslagen) console.log(`  ${assen.overgeslagen} assenstelsel(s) met eigen plaatsing overgeslagen`);

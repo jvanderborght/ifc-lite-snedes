@@ -54,6 +54,12 @@ export interface DxfOpties {
    * white box stays white under its dark text. Default false.
    */
   zwartWit?: boolean;
+  /**
+   * Width factor of every text (e.g. 0.7 to match a narrow company text
+   * style). Default 1. Tag boxes must be sized with the same
+   * factor (TagOpties.breedtefactor).
+   */
+  tekstbreedte?: number;
 }
 
 /** In black and white, keep achromatic colours (greys and white) and turn the rest into ACI 7. */
@@ -145,7 +151,7 @@ export function schrijfDxf(lijnen: Lijn[], opties: DxfOpties = {}): string {
       const r = a.straal * f;
       dxf.polylijn([{ x: m.x - r, y: m.y }, { x: m.x + r, y: m.y }], true, laag, [1, 1]);
     }
-    else dxf.tekst(schaal(a.p), a.hoogte * f, a.waarde, laag, { horizontaal: 1, verticaal: 2, rotatieGraden: a.rotatie });
+    else dxf.tekst(schaal(a.p), a.hoogte * f, a.waarde, laag, { horizontaal: 1, verticaal: 2, rotatieGraden: a.rotatie, breedte: opties.tekstbreedte });
   }
   return dxf.toString();
 }
