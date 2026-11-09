@@ -26,3 +26,8 @@ export { tagElementen, STANDAARD_TAGTYPEN } from './tags/elementen.js';
 export type { TagElement, TagElementOpties, TagStore } from './tags/elementen.js';
 export { tagAnnotaties, tagAnnotatie, hoofdrichting, tekstbreedte, STANDAARD_TAGHOOGTE } from './tags/plaatsing.js';
 export type { TagOpties } from './tags/plaatsing.js';
+export { propertyWaarde } from './tags/elementen.js';
+export { onderdeelMiddens, koppelWaarden, tagPerOnderdeel, voegSamen } from './tags/posnummers.js';
+export type { OnderdeelPlek, LabelGroep } from './tags/posnummers.js';
+export { leesAssen, assenVoorHoogte, asAnnotaties } from './assen/assen.js';
+export type { AsLijn, AsOpties, AsStore } from './assen/assen.js';

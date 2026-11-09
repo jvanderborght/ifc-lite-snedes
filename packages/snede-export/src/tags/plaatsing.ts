@@ -6,8 +6,9 @@
  * Element tags on a laid-out sheet, like the labels in an hsbCAD plan: per
  * element that a section cuts, its text in a white box with a red frame.
  *
- * - Only elements with cut lines in that drawing get a tag, and only those
- *   whose name matches the section's filter (no filter: no tags).
+ * - Only elements drawn in that drawing get a tag (cut, or with a view depth
+ *   also seen beyond the cut), and only those whose name matches the
+ *   section's filter (no filter: no tags).
  * - Position: the centre of the element's cut lines, measured along and
  *   across their main direction.
  * - Walls: the text runs along the wall, never upside down. Floors and roofs:
@@ -28,6 +29,11 @@ export interface TagOpties {
    * without an entry get no tags.
    */
   perSnede: Readonly<Record<string, string>>;
+  /**
+   * Per section name: a different part -> tag map for that section, e.g. one
+   * tag per part with its position number instead of one per element.
+   */
+  onderdelenPerSnede?: Readonly<Record<string, ReadonlyMap<number, TagElement>>>;
   /** Text height in mm. Default 150 (hsbCAD's default label size). */
   teksthoogte?: number;
 }
@@ -94,11 +100,15 @@ function midden(segmenten: ReadonlyArray<{ a: Punt; b: Punt }>, graden: number):
   return { x: u.x * mu + w.x * mw, y: u.y * mu + w.y * mw };
 }
 
-/** Frame corners of a tag centred on `p`, counter-clockwise. */
+/** Line spacing of multi-line tags ('\n' in the text), in text heights. */
+const REGELAFSTAND = 1.6;
+
+/** Frame corners of a tag centred on `p`, counter-clockwise. A '\n' starts a new line. */
 export function tagKader(tekst: string, p: Punt, graden: number, hoogte: number): Punt[] {
+  const regels = tekst.split('\n');
   const marge = 0.35 * hoogte;
-  const hb = tekstbreedte(tekst, hoogte) / 2 + marge;
-  const hh = hoogte / 2 + marge;
+  const hb = Math.max(...regels.map((r) => tekstbreedte(r, hoogte))) / 2 + marge;
+  const hh = (hoogte + (regels.length - 1) * REGELAFSTAND * hoogte) / 2 + marge;
   const r = (graden * Math.PI) / 180;
   const u = { x: Math.cos(r), y: Math.sin(r) };
   const w = { x: -u.y, y: u.x };
@@ -128,13 +138,54 @@ export function overlappen(a: Punt[], b: Punt[]): boolean {
   return true;
 }
 
+/** Inside the closed outlines (even-odd rule over all segments, ray towards +X)? */
+function binnen(p: Punt, segmenten: ReadonlyArray<{ a: Punt; b: Punt }>): boolean {
+  let in_ = false;
+  for (const { a, b } of segmenten) {
+    if ((a.y > p.y) === (b.y > p.y)) continue;
+    const x = a.x + ((p.y - a.y) / (b.y - a.y)) * (b.x - a.x);
+    if (x > p.x) in_ = !in_;
+  }
+  return in_;
+}
+
+/**
+ * The centre of a ring (an edge strip around a floor) or of scattered parts
+ * (anchors) can lie outside the element, far from it. Outside every cut
+ * outline and farther than `max` from every segment: the nearest point on
+ * the segments instead.
+ */
+export function opElement(p: Punt, segmenten: ReadonlyArray<{ a: Punt; b: Punt }>, max: number): Punt {
+  if (binnen(p, segmenten)) return p;
+  let beste = p;
+  let afstand = Infinity;
+  for (const { a, b } of segmenten) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+    const q = { x: a.x + t * dx, y: a.y + t * dy };
+    const d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (d < afstand) { afstand = d; beste = q; }
+  }
+  return afstand > max ? beste : p;
+}
+
 /** One tag: white box, red frame, text; in that order so the text ends on top. */
 export function tagAnnotatie(tekst: string, p: Punt, graden: number, hoogte: number): Annotatie[] {
   const kader = tagKader(tekst, p, graden, hoogte);
+  const regels = tekst.split('\n');
+  // Lines stacked across the text direction, the block centred on p, first line on top.
+  const r = (graden * Math.PI) / 180;
+  const w = { x: -Math.sin(r), y: Math.cos(r) };
+  const teksten: Annotatie[] = regels.map((waarde, i) => {
+    const s = ((regels.length - 1) / 2 - i) * REGELAFSTAND * hoogte;
+    return { soort: 'tekst', laag: 'tag', p: { x: p.x + w.x * s, y: p.y + w.y * s }, hoogte, waarde, rotatie: graden };
+  });
   return [
     { soort: 'vlak', laag: 'tagvlak', punten: kader },
     { soort: 'veelhoek', laag: 'tagkader', punten: kader },
-    { soort: 'tekst', laag: 'tag', p, hoogte, waarde: tekst, rotatie: graden },
+    ...teksten,
   ];
 }
 
@@ -146,26 +197,29 @@ export function tagAnnotaties(geplaatst: GeplaatsteTekening[], opties: TagOpties
     const patroon = opties.perSnede[t.vlak.naam];
     if (patroon === undefined) continue;
     const filter = new RegExp(patroon);
-    const perElement = new Map<number, { element: TagElement; segmenten: { a: Punt; b: Punt }[] }>();
+    const onderdelen = opties.onderdelenPerSnede?.[t.vlak.naam] ?? opties.onderdelen;
+    // Cut lines place the tag; an element seen only beyond the cut uses its visible lines.
+    const perElement = new Map<number, { element: TagElement; snede: { a: Punt; b: Punt }[]; zicht: { a: Punt; b: Punt }[] }>();
     for (const l of t.lijnen) {
-      if (l.soort !== 'snede') continue;
-      const element = opties.onderdelen.get(l.entityId);
+      if (l.soort === 'verborgen') continue;
+      const element = onderdelen.get(l.entityId);
       if (!element || !element.tekst || !filter.test(element.naam)) continue;
-      const e = perElement.get(element.elementId) ?? { element, segmenten: [] };
-      e.segmenten.push(l);
+      const e = perElement.get(element.elementId) ?? { element, snede: [], zicht: [] };
+      e[l.soort].push(l);
       perElement.set(element.elementId, e);
     }
     const d = t.verschuiving;
     const geplaatsteKaders: Punt[][] = [];
     const volgorde = [...perElement.values()].sort((a, b) => a.element.naam.localeCompare(b.element.naam, undefined, { numeric: true }));
-    for (const { element, segmenten } of volgorde) {
+    for (const { element, snede, zicht } of volgorde) {
+      const segmenten = snede.length ? snede : zicht;
       const graden = element.vlak ? 0 : hoofdrichting(segmenten);
-      const m = midden(segmenten, graden);
+      const m = opElement(midden(segmenten, graden), segmenten, 3 * h);
       const p0 = { x: m.x + d.x, y: m.y + d.y };
       // Overlaps an earlier tag (parallel walls side by side): slide along the
       // element by one tag length at a time, alternating sides; else keep the centre.
       const r = (graden * Math.PI) / 180;
-      const stap = tekstbreedte(element.tekst, h) + 1.2 * h;
+      const stap = Math.max(...element.tekst.split('\n').map((x) => tekstbreedte(x, h))) + 1.2 * h;
       let p = p0;
       for (const k of [0, 1, -1, 2, -2]) {
         const kandidaat = { x: p0.x + Math.cos(r) * k * stap, y: p0.y + Math.sin(r) * k * stap };

@@ -55,7 +55,7 @@ export interface TagElementOpties {
 export const STANDAARD_TAGTYPEN = ['IFCWALL', 'IFCWALLSTANDARDCASE', 'IFCWALLELEMENTEDCASE', 'IFCSLAB', 'IFCROOF'];
 const VLAKTYPEN = new Set(['IFCSLAB', 'IFCROOF']);
 
-function propertyWaarde(psets: Psets, pset: string, eigenschap: string): string {
+export function propertyWaarde(psets: Psets, pset: string, eigenschap: string): string {
   for (const p of psets) {
     if (p.name !== pset) continue;
     for (const e of p.properties) {

@@ -15,18 +15,31 @@
  *     // direction): then the same file also loads in the viewer's Sections panel ("load list").
  *     "sjabloon": "@(Name)[ / MV: @(Additional information.Information|Description)]",
  *     "teksthoogte": 150, "diepte": 0, "tussenruimte": 10000, "plannen": "rij",
- *     "hoogtegroepen": { "ankers": "TIE DOWN" }                             // --hoogtes: regex on part name
+ *     "hoogtegroepen": { "ankers": "TIE DOWN" },                            // --hoogtes: regex on part name
+ *     "assen": { "overstek": 1000, "straal": 300, "teksthoogte": 250 }      // IfcGrid axes on plans; false = none
+ *   }
+ *   A section can tag every part instead of every element, with a value from other models of
+ *   the project (same origin; matched on part name + centre within "tolerantie" mm):
+ *     { "naam": "SR", ..., "tags": "^SR", "perOnderdeel": { "onderdeelnaam": "^STELREGEL",
+ *       "veld": "Data.Position number", "bronmap": "<dir>", "bronpatroon": "^live_hsx_w\\d", "tolerantie": 20 } }
+ *   Stacked parts in one label: instead of "onderdeelnaam", "groepen": [{ "label": "SR1", "onderdeelnaam":
+ *   "^STELREGEL 1" }, { "label": "SR2", ... }] and "samenvoegen": 150 (max. plan distance in mm); the
+ *   first group's parts carry the tag (so the section must cut those), lines read "SR1: 606".
+ *   {
  *   }
  *
  * --hoogtes: no DXF; prints the Z range (mm) of the elements each section
  * tags and of the parts in "hoogtegroepen", to choose the section heights.
  */
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { GeometryProcessor } from '@ifc-lite/geometry';
 import { IfcParser } from '@ifc-lite/parser';
-import { exporteer, tagElementen, vanRenderPunt, verslagAlsTekst, vlakUitTekst } from '../dist/index.js';
+import {
+  exporteer, koppelWaarden, leesAssen, onderdeelMiddens, propertyWaarde, tagElementen, tagPerOnderdeel,
+  vanRenderPunt, verslagAlsTekst, vlakUitTekst, voegSamen,
+} from '../dist/index.js';
 
 const args = process.argv.slice(2);
 const hoogtes = args.includes('--hoogtes');
@@ -65,15 +78,43 @@ function zBereik(meshes, info, ids) {
   return Number.isFinite(lo) ? `${Math.round(lo)} .. ${Math.round(hi)}` : '(geen geometrie)';
 }
 
-for (const pad of modellen) {
-  const t0 = performance.now();
+async function laad(pad) {
   const bytes = new Uint8Array(await readFile(pad));
   const store = await new IfcParser().parseColumnar(bytes.buffer.slice(0));
   const gp = new GeometryProcessor();
   await gp.init();
   const resultaat = await gp.process(bytes);
   gp.dispose();
+  return { store, resultaat };
+}
+
+/** Parts named like `regel.onderdeelnaam` with their centre and `regel.veld`, from every source model. */
+const bronCache = new Map();
+async function bronOnderdelen(regel) {
+  const sleutel = JSON.stringify(regel);
+  if (bronCache.has(sleutel)) return bronCache.get(sleutel);
+  const re = new RegExp(regel.onderdeelnaam);
+  const [pset, eigenschap] = [regel.veld.slice(0, regel.veld.lastIndexOf('.')), regel.veld.slice(regel.veld.lastIndexOf('.') + 1)];
+  const paden = (await readdir(regel.bronmap, { recursive: true }))
+    .filter((p) => p.toLowerCase().endsWith('.ifc') && new RegExp(regel.bronpatroon ?? '.').test(basename(p)))
+    .map((p) => join(regel.bronmap, p));
+  const uit = [];
+  for (const pad of paden) {
+    const { store, resultaat } = await laad(pad);
+    const ids = new Set(resultaat.meshes.map((m) => m.expressId).filter((id) => re.test(store.entities.getName(id))));
+    const plekken = onderdeelMiddens(resultaat.meshes, resultaat.coordinateInfo, ids, (id) => store.entities.getName(id));
+    for (const p of plekken) uit.push({ ...p, waarde: propertyWaarde(store.getProperties(p.id), pset, eigenschap) });
+    console.log(`  bron ${basename(pad)}: ${plekken.length} onderdelen '${regel.onderdeelnaam}'`);
+  }
+  bronCache.set(sleutel, uit);
+  return uit;
+}
+
+for (const pad of modellen) {
+  const t0 = performance.now();
+  const { store, resultaat } = await laad(pad);
   const onderdelen = tagElementen(store, set.sjabloon ? { sjabloon: set.sjabloon } : {});
+  const assen = leesAssen(store);
   console.log(`== ${basename(pad)}: ${resultaat.meshes.length} meshes, ${new Set([...onderdelen.values()].map((e) => e.elementId)).size} elementen met tag`);
 
   if (hoogtes) {
@@ -91,13 +132,34 @@ for (const pad of modellen) {
     continue;
   }
 
+  // Sections with one tag per part, its value matched from the source models (e.g. position numbers).
+  const onderdelenPerSnede = {};
+  for (const s of set.snedes.filter((x) => x.perOnderdeel)) {
+    const { groepen: g, ...regel } = s.perOnderdeel;
+    const groepen = [];
+    for (const { label, onderdeelnaam } of g ?? [{ label: '', onderdeelnaam: regel.onderdeelnaam }]) {
+      const re = new RegExp(onderdeelnaam);
+      const ids = new Set([...onderdelen.keys()].filter((id) => re.test(store.entities.getName(id))));
+      const plekken = onderdeelMiddens(resultaat.meshes, resultaat.coordinateInfo, ids, (id) => store.entities.getName(id));
+      const waarden = koppelWaarden(plekken, await bronOnderdelen({ ...regel, onderdeelnaam }), regel.tolerantie ?? 20);
+      groepen.push({ label, plekken, waarden });
+      console.log(`  snede ${s.naam}: ${waarden.size} van ${plekken.length} onderdelen '${onderdeelnaam}' gekoppeld`);
+    }
+    // One group without a label: the bare value; else "label: value" lines, stacked parts in one tag.
+    const teksten = groepen.length === 1 && !groepen[0].label ? groepen[0].waarden : voegSamen(groepen, regel.samenvoegen ?? 150);
+    onderdelenPerSnede[s.naam] = tagPerOnderdeel(onderdelen, teksten);
+    console.log(`  snede ${s.naam}: ${teksten.size} labels`);
+  }
+
   const { dxf, verslag } = await exporteer(resultaat.meshes, resultaat.coordinateInfo, vlakken, {
     blad: { plannen: set.plannen ?? 'rij', tussenruimte: set.tussenruimte ?? 10000 },
     annotatie: { teksthoogte: set.titelhoogte ?? 500, driehoek: set.driehoek ?? 500 },
     dxf: { eenheid: 'mm' },
     herstel: [{ store, idOffset: 0 }],
-    tags: { onderdelen, perSnede, teksthoogte: set.teksthoogte ?? 150 },
+    tags: { onderdelen, perSnede, onderdelenPerSnede, teksthoogte: set.teksthoogte ?? 150 },
+    assen: set.assen === false ? undefined : { lijnen: assen.lijnen, ...(set.assen ?? {}) },
   });
+  if (assen.overgeslagen) console.log(`  ${assen.overgeslagen} assenstelsel(s) met eigen plaatsing overgeslagen`);
   const uit = join(uitMap, basename(pad).replace(/\.ifc$/i, '') + '.dxf');
   await writeFile(uit, dxf, 'utf8');
   const tags = (dxf.match(/\nWANDTAG\n/g) ?? []).length;

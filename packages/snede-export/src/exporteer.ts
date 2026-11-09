@@ -18,6 +18,7 @@ import { geometrieUitDiagnose, type ExportVerslag, type SnedeVerslag } from './v
 import { herstelOnderdelen, type HerstelStore } from './herstel.js';
 import type { ZichtOpties } from './zicht/index.js';
 import { tagAnnotaties, type TagOpties } from './tags/plaatsing.js';
+import { asAnnotaties, type AsOpties } from './assen/assen.js';
 
 export interface ExportOpties {
   /** Element ids hidden in the viewer; left out of the export. */
@@ -35,6 +36,8 @@ export interface ExportOpties {
   herstel?: { store: HerstelStore; idOffset: number }[];
   /** Element tags per section (see tags/plaatsing.ts). Default: none. */
   tags?: TagOpties;
+  /** Grid axes on plans (see assen/assen.ts). Default: none. */
+  assen?: AsOpties;
 }
 
 /**
@@ -109,8 +112,12 @@ export async function exporteer(
 
   const geplaatst = legBladAan(tekeningen, opties.blad);
   geplaatst.forEach((g, i) => { snedes[i].isPlan = g.isPlan; });
+  // Order matters: tags come last so their white box covers the axes.
+  const assen = opties.assen ? asAnnotaties(geplaatst, opties.assen) : [];
   const tags = opties.tags ? tagAnnotaties(geplaatst, opties.tags) : [];
-  const dxf = schrijfDxf(bladLijnen(geplaatst), { ...opties.dxf, annotaties: [...annotaties(geplaatst, opties.annotatie), ...tags] });
+  const dxf = schrijfDxf(bladLijnen(geplaatst), {
+    ...opties.dxf, annotaties: [...annotaties(geplaatst, opties.annotatie), ...assen, ...tags],
+  });
 
   return {
     dxf,

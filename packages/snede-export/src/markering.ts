@@ -15,13 +15,14 @@ import type { GeplaatsteTekening, Kader } from './blad.js';
 import type { Punt } from './dxf/r2000.js';
 import { tekenassen, type Vec3 } from './vlak.js';
 
-export type AnnotatieLaag = 'markering' | 'titel' | 'tag' | 'tagkader' | 'tagvlak';
+export type AnnotatieLaag = 'markering' | 'titel' | 'tag' | 'tagkader' | 'tagvlak' | 'as' | 'aslabel';
 
 export type Annotatie =
   | { soort: 'lijn'; laag: AnnotatieLaag; a: Punt; b: Punt }
   | { soort: 'veelhoek'; laag: AnnotatieLaag; punten: Punt[] }
   /** Filled polygon (solid hatch). */
   | { soort: 'vlak'; laag: AnnotatieLaag; punten: Punt[] }
+  | { soort: 'cirkel'; laag: AnnotatieLaag; m: Punt; straal: number }
   /** Centred text; `rotatie` in degrees, counter-clockwise. */
   | { soort: 'tekst'; laag: AnnotatieLaag; p: Punt; hoogte: number; waarde: string; rotatie?: number };
 

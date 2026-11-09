@@ -9,7 +9,7 @@ import { schrijfDxf } from '../dxf.js';
 import type { Lijn } from '../genereer.js';
 import { vlakUitTekst } from '../vlak.js';
 import { tagElementen, type TagElement, type TagStore } from './elementen.js';
-import { hoofdrichting, tagAnnotaties, tekstbreedte } from './plaatsing.js';
+import { hoofdrichting, tagAnnotatie, tagAnnotaties, tekstbreedte } from './plaatsing.js';
 import { STANDAARD_SJABLOON, vulSjabloon } from './sjabloon.js';
 
 describe('vulSjabloon', () => {
@@ -106,6 +106,33 @@ describe('tagAnnotaties', () => {
     expect(t1.p.y).toBeCloseTo(3000);
     expect(Math.abs(t2.p.y - 3000)).toBeGreaterThan(1500);
     expect(tekstbreedte('00E02 / MV: 02', 150)).toBeGreaterThan(1300);
+  });
+  it('tags an element seen only beyond the cut on its visible lines', () => {
+    const dak: TagElement = { elementId: 4, naam: '01R23', tekst: '01R23 / MV: 23', vlak: true };
+    const zicht = rand(41, 0, 0, 2000, 1000).map((l) => ({ ...l, soort: 'zicht' as const }));
+    const [g3] = legBladAan([{ vlak: vlakUitTekst('P:z=6000', 700), lijnen: zicht }], { plannen: 'wereld' });
+    const a = tagAnnotaties([g3], { onderdelen: new Map([[41, dak]]), perSnede: { P: '^01R' } });
+    expect(a.find((x) => x.soort === 'tekst')).toMatchObject({ waarde: '01R23 / MV: 23', p: { x: 1000, y: 500 } });
+  });
+  it('moves the tag of a ring-shaped element from its empty centre onto the element', () => {
+    const rand1: TagElement = { elementId: 5, naam: 'DR26', tekst: 'DR26 / MV: 26', vlak: true };
+    // Edge strip 100 mm wide around a 10 x 6 m roof: centre (5000, 3000) is empty.
+    const ring = [...rand(51, 0, 0, 10_000, 100), ...rand(51, 0, 5900, 10_000, 6000), ...rand(51, 0, 0, 100, 6000), ...rand(51, 9900, 0, 10_000, 6000)];
+    const [g4] = legBladAan([{ vlak: vlakUitTekst('P:z=6170'), lijnen: ring }], { plannen: 'wereld' });
+    const t = tagAnnotaties([g4], { onderdelen: new Map([[51, rand1]]), perSnede: { P: '^DR' } }).find((x) => x.soort === 'tekst') as { p: { x: number; y: number } };
+    expect(Math.min(t.p.y, 6000 - t.p.y, t.p.x, 10_000 - t.p.x)).toBeLessThanOrEqual(100);
+  });
+  it('stacks the lines of a multi-line tag inside one taller box', () => {
+    const a = tagAnnotatie('SR1: 606\nSR2: 510', { x: 0, y: 0 }, 0, 100);
+    const t = a.filter((x) => x.soort === 'tekst') as { waarde: string; p: { x: number; y: number } }[];
+    expect(t.map((x) => [x.waarde, x.p.y])).toEqual([['SR1: 606', 80], ['SR2: 510', -80]]);
+    const kader = (a.find((x) => x.soort === 'veelhoek') as { punten: { y: number }[] }).punten;
+    expect(Math.max(...kader.map((k) => k.y)) - Math.min(...kader.map((k) => k.y))).toBeCloseTo(330);
+  });
+  it('uses the per-section part map for that section only', () => {
+    const per = new Map([[11, { elementId: 11, naam: '00E02', tekst: '7', vlak: false }]]);
+    const a = tagAnnotaties([g], { onderdelen, perSnede: { P: '^00' }, onderdelenPerSnede: { P: per } });
+    expect(a.find((x) => x.soort === 'tekst')).toMatchObject({ waarde: '7' });
   });
   it('writes box, frame and rotated text on their own layers', () => {
     const dxf = schrijfDxf([], { annotaties: tagAnnotaties([g], { onderdelen, perSnede: { P: '.' } }) });
