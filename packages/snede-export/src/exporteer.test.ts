@@ -46,6 +46,14 @@ describe('exporteer', () => {
     expect(verslag.geometrie).toBeUndefined();
   });
 
+  it('draws only the listed products in a section with a "toon" set', async () => {
+    const anker = blok(4, 'IfcBeam', [100, 200], [300, 400], [0, 300]);
+    const twee = [{ ...vlakUitTekst('ANK:z=150'), diepte: 0 }, { ...vlakUitTekst('B:z=200'), diepte: 0 }];
+    const { verslag } = await exporteer([wand, anker], undefined, twee, { toon: { ANK: new Set([4]) } });
+    // ANK cuts only the anchor; B, without a "toon" set, cuts wall and anchor.
+    expect(verslag.snedes.map((s) => s.gesneden)).toEqual([1, 2]);
+  });
+
   it('passes model diagnostics through and renders a text report', async () => {
     const diagnose = {
       schemaVersion: 3, totalCsgFailures: 2, productsWithFailures: 1, hostsWithOpenings: 1,

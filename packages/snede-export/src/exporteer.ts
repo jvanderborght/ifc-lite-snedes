@@ -38,6 +38,11 @@ export interface ExportOpties {
   tags?: TagOpties;
   /** Grid axes on plans (see assen/assen.ts). Default: none. */
   assen?: AsOpties;
+  /**
+   * Per section name: the only product ids drawn in that section (e.g. just
+   * the anchors on a setting-out plan). Sections without an entry draw all.
+   */
+  toon?: Readonly<Record<string, ReadonlySet<number>>>;
 }
 
 /**
@@ -88,7 +93,8 @@ export async function exporteer(
   const waarschuwingen: string[] = [];
   for (const vlak of vlakken) {
     const ts = performance.now();
-    const { lijnen, weggeknipt } = await tekenSnedeDetail(meshes, info, vlak, opties.zicht);
+    const toon = opties.toon?.[vlak.naam];
+    const { lijnen, weggeknipt } = await tekenSnedeDetail(toon ? meshes.filter((m) => toon.has(m.expressId)) : meshes, info, vlak, opties.zicht);
     tekeningen.push({ vlak, lijnen });
     const telling: Record<LijnSoort, number> = { snede: 0, zicht: 0, verborgen: 0 };
     for (const l of lijnen) telling[l.soort]++;

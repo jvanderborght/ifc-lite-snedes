@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { MeshData } from '@ifc-lite/geometry';
-import { koppelWaarden, onderdeelMiddens, tagPerOnderdeel, voegSamen } from './posnummers.js';
+import { binnenZones, koppelWaarden, onderdeelMiddens, tagPerOnderdeel, voegSamen, zonesVan } from './posnummers.js';
 
 describe('onderdeelMiddens', () => {
   it('returns the bounding-box centre in IFC world mm (renderer is Y-up metres)', () => {
@@ -39,6 +39,16 @@ describe('koppelWaarden', () => {
       { label: 'SR2', plekken: [p(3, 20, 22), p(4, 9000, 22)], waarden: new Map([[3, '510'], [4, '511']]) },
     ], 150);
     expect(tekst).toEqual(new Map([[1, 'SR1: 606\nSR2: 510'], [2, 'SR1: 607'], [4, 'SR2: 511']]));
+  });
+  it('keeps whole elements whose centre lies in a dwelling zone', () => {
+    const p = (id: number, x: number, y: number) => ({ id, naam: '', m: { x, y, z: 0 } });
+    const zones = zonesVan([[p(1, 0, 0), p(2, 6000, 9000)]], 500);
+    expect(zones).toEqual([{ x0: -500, y0: -500, x1: 6500, y1: 9500 }]);
+    // Element 100: parts 10 (inside) and 11 (just outside), centre inside -> both kept.
+    // Element 200 far away; loose part 30 inside, loose part 31 outside.
+    const element = new Map([[10, 100], [11, 100], [20, 200]]);
+    const plekken = [p(10, 6000, 100), p(11, 6800, 100), p(20, 50_000, 0), p(30, 100, 100), p(31, -70_000, 0)];
+    expect(binnenZones(plekken, (id) => element.get(id), zones)).toEqual(new Set([10, 11, 30]));
   });
   it('builds one tag per part, filtered by its element name', () => {
     const el = { elementId: 100, naam: 'SR-W1', tekst: 'SR-W1', vlak: false };

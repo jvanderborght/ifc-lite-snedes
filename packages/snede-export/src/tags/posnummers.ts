@@ -78,6 +78,39 @@ export function koppelWaarden(
   return uit;
 }
 
+/** Axis-aligned plan rectangle, IFC world mm. */
+export interface Zone { x0: number; y0: number; x1: number; y1: number }
+
+/** Per group of parts (e.g. the anchors of one dwelling) their plan extents grown by `marge`. */
+export function zonesVan(groepen: ReadonlyArray<readonly OnderdeelPlek[]>, marge: number): Zone[] {
+  return groepen.filter((g) => g.length).map((g) => ({
+    x0: Math.min(...g.map((p) => p.m.x)) - marge, y0: Math.min(...g.map((p) => p.m.y)) - marge,
+    x1: Math.max(...g.map((p) => p.m.x)) + marge, y1: Math.max(...g.map((p) => p.m.y)) + marge,
+  }));
+}
+
+/**
+ * Products inside the zones: an element counts as a whole by the centre of
+ * all its parts (a wall never ends up half drawn), a part outside any
+ * element by its own centre.
+ */
+export function binnenZones(
+  plekken: readonly OnderdeelPlek[], elementVan: (id: number) => number | undefined, zones: readonly Zone[],
+): Set<number> {
+  const per = new Map<number, OnderdeelPlek[]>();
+  for (const p of plekken) {
+    const k = elementVan(p.id) ?? -p.id;
+    per.set(k, [...(per.get(k) ?? []), p]);
+  }
+  const uit = new Set<number>();
+  for (const groep of per.values()) {
+    const x = groep.reduce((s, p) => s + p.m.x, 0) / groep.length;
+    const y = groep.reduce((s, p) => s + p.m.y, 0) / groep.length;
+    if (zones.some((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1)) for (const p of groep) uit.add(p.id);
+  }
+  return uit;
+}
+
 export interface LabelGroep {
   /** Prefix per line, e.g. 'SR1'. */
   label: string;

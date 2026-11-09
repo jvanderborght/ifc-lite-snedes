@@ -11,6 +11,10 @@
  * set.json:
  *   {
  *     "snedes": [ { "naam": "B", "vlak": "z=1000", "tags": "^00" }, ... ],   // tags: regex on element name
+ *     // "toon": regex on element name: draw only those elements' parts in that section (e.g. anchors only)
+ *   "knip": { "zone": "^L-ANKERS-W({woningen})$", "marge": 500 }: all sections clipped to the plan
+ *   extents of each matching element (whole elements by their centre), e.g. one block of a drawing
+ *   that holds several.
  *     // or per section "oorsprong": [0, 0, 1000], "normaal": [0, 0, -1] (IFC world mm, view
  *     // direction): then the same file also loads in the viewer's Sections panel ("load list").
  *     "sjabloon": "@(Name)[ / MV: @(Additional information.Information|Description)]",
@@ -38,7 +42,7 @@ import { GeometryProcessor } from '@ifc-lite/geometry';
 import { IfcParser } from '@ifc-lite/parser';
 import {
   exporteer, koppelWaarden, leesAssen, onderdeelMiddens, propertyWaarde, tagElementen, tagPerOnderdeel,
-  vanRenderPunt, verslagAlsTekst, vlakUitTekst, voegSamen,
+  vanRenderPunt, verslagAlsTekst, vlakUitTekst, voegSamen, zonesVan, binnenZones,
 } from '../dist/index.js';
 
 const args = process.argv.slice(2);
@@ -50,6 +54,22 @@ if (!setPad || !uitMap || !modellen.length) {
   process.exit(2);
 }
 const set = JSON.parse(await readFile(setPad, 'utf8'));
+/**
+ * Per-model values: "modellen": { "WBA": { "woningen": "1|2|3|4" }, ... } (key found in the IFC
+ * file name, case-insensitive); "{woningen}" in a section's "tags" / "toon" becomes that value.
+ */
+function voorModel(pad) {
+  const naam = basename(pad).toLowerCase();
+  const [, waarden] = Object.entries(set.modellen ?? {}).find(([k]) => naam.includes(k.toLowerCase())) ?? [null, {}];
+  const vul = (s) => s?.replace(/\{(\w+)\}/g, (m, k) => {
+    if (waarden[k] === undefined) throw new Error(`${basename(pad)}: geen waarde voor ${m} in "modellen"`);
+    return waarden[k];
+  });
+  return {
+    snedes: set.snedes.map((s) => ({ ...s, tags: vul(s.tags), toon: vul(s.toon) })),
+    knip: set.knip && { ...set.knip, zone: vul(set.knip.zone) },
+  };
+}
 const diepte = Number(set.diepte ?? 0);
 // Either "vlak": "z=1000", or "oorsprong" + "normaal" (IFC world mm; the format the viewer's Sections panel also loads).
 const vlakken = set.snedes.map((s) => (s.vlak
@@ -60,7 +80,6 @@ const vlakken = set.snedes.map((s) => (s.vlak
     normaal: { x: s.normaal[0], y: s.normaal[1], z: s.normaal[2] },
     diepte: s.diepte ?? diepte,
   }));
-const perSnede = Object.fromEntries(set.snedes.filter((s) => s.tags).map((s) => [s.naam, s.tags]));
 await mkdir(uitMap, { recursive: true });
 
 function zBereik(meshes, info, ids) {
@@ -115,6 +134,8 @@ for (const pad of modellen) {
   const { store, resultaat } = await laad(pad);
   const onderdelen = tagElementen(store, set.sjabloon ? { sjabloon: set.sjabloon } : {});
   const assen = leesAssen(store);
+  const { snedes, knip } = voorModel(pad);
+  const perSnede = Object.fromEntries(snedes.filter((s) => s.tags).map((s) => [s.naam, s.tags]));
   console.log(`== ${basename(pad)}: ${resultaat.meshes.length} meshes, ${new Set([...onderdelen.values()].map((e) => e.elementId)).size} elementen met tag`);
 
   if (hoogtes) {
@@ -151,7 +172,31 @@ for (const pad of modellen) {
     console.log(`  snede ${s.naam}: ${teksten.size} labels`);
   }
 
+  // "knip": { "zone": regex on element name, "marge": mm }: per matching element (e.g. the anchors of
+  // each own dwelling) a plan rectangle; every section draws only what lies inside (whole elements).
+  let binnen = null;
+  if (knip) {
+    const naamVan = (id) => store.entities.getName(id);
+    const re = new RegExp(knip.zone);
+    const perZone = new Map();
+    for (const [id, e] of onderdelen) if (re.test(e.naam)) perZone.set(e.elementId, [...(perZone.get(e.elementId) ?? []), id]);
+    const zones = zonesVan([...perZone.values()].map((ids) => onderdeelMiddens(resultaat.meshes, resultaat.coordinateInfo, new Set(ids), naamVan)), knip.marge ?? 500);
+    const alle = onderdeelMiddens(resultaat.meshes, resultaat.coordinateInfo, new Set(resultaat.meshes.map((m) => m.expressId)), naamVan);
+    binnen = binnenZones(alle, (id) => onderdelen.get(id)?.elementId, zones);
+    console.log(`  knip: ${zones.length} zones ('${knip.zone}'), ${binnen.size} van ${alle.length} producten binnen`);
+  }
+
+  // "toon": regex on element name; only the parts of those elements are drawn in that section.
+  const toon = {};
+  for (const s of snedes) {
+    const re = s.toon && new RegExp(s.toon);
+    const ids = re ? new Set([...onderdelen].filter(([, e]) => re.test(e.naam)).map(([id]) => id)) : null;
+    if (ids && binnen) toon[s.naam] = new Set([...ids].filter((id) => binnen.has(id)));
+    else if (ids || binnen) toon[s.naam] = ids ?? binnen;
+  }
+
   const { dxf, verslag } = await exporteer(resultaat.meshes, resultaat.coordinateInfo, vlakken, {
+    toon,
     blad: { plannen: set.plannen ?? 'rij', tussenruimte: set.tussenruimte ?? 10000 },
     annotatie: { teksthoogte: set.titelhoogte ?? 500, driehoek: set.driehoek ?? 500 },
     dxf: { eenheid: 'mm' },

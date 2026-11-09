@@ -8,7 +8,7 @@
  * hsbCAD writes one small grid per dwelling and level (axes Y1, Y2, X1, X2),
  * without an object placement, its points in world coordinates. A plan at
  * height h gets, per grid footprint, the grid of the highest level at or
- * below h (the lowest when none is below), and only footprints with cut
+ * below h (the lowest when none is below), and only footprints with drawn
  * geometry inside: grids parked far beside the building stay out.
  * Each axis is drawn extended past its ends, with its tag in a circle at both
  * ends. Sizes are model mm.
@@ -44,7 +44,7 @@ export interface AsOpties {
   teksthoogte?: number;
 }
 
-/** A grid is drawn when at least this many cut line pieces lie within its footprint (+ MARGE mm). */
+/** A grid is drawn when at least this many drawn (cut or visible) line pieces lie within its footprint (+ MARGE mm). */
 const MIN_LIJNEN = 10;
 const MARGE = 500;
 
@@ -114,7 +114,7 @@ export function asAnnotaties(geplaatst: GeplaatsteTekening[], opties: AsOpties):
     for (const l of gekozen) perRaster.set(l.rasterId, [...(perRaster.get(l.rasterId) ?? []), { a: naar2d(l.a), b: naar2d(l.b), tag: l.tag }]);
     // Only grids with cut geometry inside their footprint: the drawing's extents are no test,
     // one stray part far away stretches them over the grids parked beside the building.
-    const midden = t.lijnen.filter((l) => l.soort === 'snede')
+    const midden = t.lijnen.filter((l) => l.soort !== 'verborgen')
       .map((l) => ({ x: (l.a.x + l.b.x) / 2 + d.x, y: (l.a.y + l.b.y) / 2 + d.y }));
     const gezien = new Set<string>();
     for (const assen of perRaster.values()) {
