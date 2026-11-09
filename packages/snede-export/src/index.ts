@@ -21,3 +21,8 @@ export type { ExportVerslag, SnedeVerslag } from './verslag.js';
 export { tekenSnedeDetail, NIET_TEKENEN } from './genereer.js';
 export { herstelOnderdelen, dubbelGesnedenOnderdelen, vlakkenNaarMesh } from './herstel.js';
 export type { HerstelStore } from './herstel.js';
+export { vulSjabloon, STANDAARD_SJABLOON } from './tags/sjabloon.js';
+export { tagElementen, STANDAARD_TAGTYPEN } from './tags/elementen.js';
+export type { TagElement, TagElementOpties, TagStore } from './tags/elementen.js';
+export { tagAnnotaties, tagAnnotatie, hoofdrichting, tekstbreedte, STANDAARD_TAGHOOGTE } from './tags/plaatsing.js';
+export type { TagOpties } from './tags/plaatsing.js';

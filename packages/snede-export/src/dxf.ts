@@ -58,6 +58,10 @@ export const STANDAARD_STREEPPATROON = { streep: 50, gat: 25 } as const;
 export const ANNOTATIELAGEN: Readonly<Record<AnnotatieLaag, { naam: string; aci: number; lijndikte: Lijndikte }>> = {
   markering: { naam: 'SNEDEMARKERING', aci: 7, lijndikte: 35 },
   titel: { naam: 'SNEDETITEL', aci: 7, lijndikte: 25 },
+  // Element tags: red frame, white box (ACI 255 is true white, not inverted like 7).
+  tag: { naam: 'WANDTAG', aci: 7, lijndikte: 25 },
+  tagkader: { naam: 'WANDTAG_KADER', aci: 1, lijndikte: 25 },
+  tagvlak: { naam: 'WANDTAG_VLAK', aci: 255, lijndikte: 0 },
 };
 
 /** Millimetres per drawing unit. */
@@ -123,7 +127,8 @@ export function schrijfDxf(lijnen: Lijn[], opties: DxfOpties = {}): string {
     const laag = dxf.laag(stijl.naam, opties.zwartWit ? 7 : stijl.aci, stijl.lijndikte);
     if (a.soort === 'lijn') dxf.lijn(schaal(a.a), schaal(a.b), laag);
     else if (a.soort === 'veelhoek') dxf.polylijn(a.punten.map(schaal), true, laag);
-    else dxf.tekst(schaal(a.p), a.hoogte * f, a.waarde, laag, { horizontaal: 1, verticaal: 2 });
+    else if (a.soort === 'vlak') dxf.arcering([a.punten.map(schaal)], laag, { soort: 'vol' });
+    else dxf.tekst(schaal(a.p), a.hoogte * f, a.waarde, laag, { horizontaal: 1, verticaal: 2, rotatieGraden: a.rotatie });
   }
   return dxf.toString();
 }

@@ -1,0 +1,116 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+import { describe, expect, it } from 'vitest';
+import { RelationshipType } from '@ifc-lite/data';
+import { legBladAan } from '../blad.js';
+import { schrijfDxf } from '../dxf.js';
+import type { Lijn } from '../genereer.js';
+import { vlakUitTekst } from '../vlak.js';
+import { tagElementen, type TagElement, type TagStore } from './elementen.js';
+import { hoofdrichting, tagAnnotaties, tekstbreedte } from './plaatsing.js';
+import { STANDAARD_SJABLOON, vulSjabloon } from './sjabloon.js';
+
+describe('vulSjabloon', () => {
+  const velden: Record<string, string> = { Name: '00E02', 'Additional information.Information': '02', Description: '11' };
+  const lees = (v: string): string => velden[v] ?? '';
+
+  it('fills fields and keeps an optional part when it has a value', () => {
+    expect(vulSjabloon(STANDAARD_SJABLOON, lees)).toBe('00E02 / MV: 02');
+  });
+  it('falls back to the next field after |', () => {
+    expect(vulSjabloon('@(Name) / @(Leeg.Veld|Description)', lees)).toBe('00E02 / 11');
+  });
+  it('drops an optional part when a field inside is empty', () => {
+    expect(vulSjabloon('@(Name)[ / MV: @(Leeg.Veld)]', lees)).toBe('00E02');
+  });
+});
+
+describe('hoofdrichting', () => {
+  it('follows the long sides of a rectangle, folded to (-90, 90]', () => {
+    const r = (x0: number, y0: number, x1: number, y1: number) => {
+      const h = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+      return h.map((a, i) => ({ a, b: h[(i + 1) % 4] }));
+    };
+    expect(hoofdrichting(r(0, 0, 5000, 300))).toBeCloseTo(0);
+    expect(hoofdrichting(r(0, 0, 300, 5000))).toBeCloseTo(90);
+    expect(hoofdrichting([{ a: { x: 1000, y: 1000 }, b: { x: 0, y: 0 } }])).toBeCloseTo(45);
+    expect(hoofdrichting([{ a: { x: 0, y: 1000 }, b: { x: 1000, y: 0 } }])).toBeCloseTo(-45);
+  });
+});
+
+// Wall 1 (parts 11, 12) and slab 2 (part 21); an unnamed wall 3.
+function store(): TagStore {
+  const naam: Record<number, string> = { 1: '00E02', 2: '01F12', 3: '', 11: 'stijl', 12: 'plaat', 21: 'balk' };
+  const type: Record<number, string> = { 1: 'IfcWall', 2: 'IfcSlab', 3: 'IfcWall', 11: 'IfcBeam', 12: 'IfcPlate', 21: 'IfcBeam' };
+  const kinderen: Record<number, number[]> = { 1: [11, 12], 2: [21] };
+  return {
+    entities: {
+      getName: (id) => naam[id] ?? '',
+      getDescription: () => '',          // like the columnar parser: only the raw entity has it
+      getTypeName: (id) => type[id] ?? '',
+    },
+    entityIndex: { byType: { get: (k) => ({ IFCWALL: [1, 3], IFCSLAB: [2] } as Record<string, number[]>)[k] } },
+    relationships: {
+      getRelated: (id, rel, richting) => (rel === RelationshipType.Aggregates && richting === 'forward' ? kinderen[id] ?? [] : []),
+    },
+    getEntity: (id) => (id === 2 ? { attributes: ['guid', null, '01F12', '12'] } : null),
+    getProperties: (id) => (id === 1
+      ? [{ name: 'Additional information', properties: [{ name: 'Information', value: '02' }] }]
+      : []),
+  };
+}
+
+describe('tagElementen', () => {
+  const m = tagElementen(store());
+  it('maps every part to its element with the filled template', () => {
+    expect(m.get(11)).toMatchObject({ elementId: 1, tekst: '00E02 / MV: 02', vlak: false });
+    expect(m.get(12)?.elementId).toBe(1);
+    expect(m.get(21)).toMatchObject({ elementId: 2, tekst: '01F12 / MV: 12', vlak: true });
+  });
+  it('skips elements without a name', () => {
+    expect(m.has(3)).toBe(false);
+  });
+});
+
+describe('tagAnnotaties', () => {
+  const wand: TagElement = { elementId: 1, naam: '00E02', tekst: '00E02 / MV: 02', vlak: false };
+  const vloer: TagElement = { elementId: 2, naam: '01F12', tekst: '01F12 / MV: 12', vlak: true };
+  const onderdelen = new Map([[11, wand], [21, vloer]]);
+  // A vertical wall (x 0..300, y 0..6000) and a floor piece; plan at z = 1000.
+  const rand = (id: number, x0: number, y0: number, x1: number, y1: number): Lijn[] => {
+    const h = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+    return h.map((a, i) => ({ soort: 'snede', ifcType: 'IfcBeam', entityId: id, a, b: h[(i + 1) % 4] }));
+  };
+  const [g] = legBladAan([{ vlak: vlakUitTekst('P:z=1000'), lijnen: [...rand(11, 0, 0, 300, 6000), ...rand(21, 1000, 0, 4000, 2000)] }],
+    { plannen: 'wereld' });
+
+  it('tags only elements whose name matches the section filter', () => {
+    const a = tagAnnotaties([g], { onderdelen, perSnede: { P: '^00' } });
+    const teksten = a.filter((x) => x.soort === 'tekst');
+    expect(teksten).toHaveLength(1);
+    expect(teksten[0]).toMatchObject({ waarde: '00E02 / MV: 02', rotatie: 90, p: { x: 150, y: 3000 } });
+  });
+  it('keeps floor tags horizontal, and gives none without a filter', () => {
+    const a = tagAnnotaties([g], { onderdelen, perSnede: { P: '^01F' } });
+    expect(a.find((x) => x.soort === 'tekst')).toMatchObject({ rotatie: 0, p: { x: 2500, y: 1000 } });
+    expect(tagAnnotaties([g], { onderdelen, perSnede: {} })).toHaveLength(0);
+  });
+  it('slides a tag along the wall when it would cover the tag of a parallel wall', () => {
+    const buur: TagElement = { elementId: 3, naam: '00P31', tekst: '00P31 / MV: 01', vlak: false };
+    const [g2] = legBladAan([{ vlak: vlakUitTekst('P:z=1000'), lijnen: [...rand(11, 0, 0, 300, 6000), ...rand(31, 300, 0, 500, 6000)] }],
+      { plannen: 'wereld' });
+    const a = tagAnnotaties([g2], { onderdelen: new Map([[11, wand], [31, buur]]), perSnede: { P: '^00' } });
+    const [t1, t2] = a.filter((x) => x.soort === 'tekst') as { p: { x: number; y: number } }[];
+    expect(t1.p.y).toBeCloseTo(3000);
+    expect(Math.abs(t2.p.y - 3000)).toBeGreaterThan(1500);
+    expect(tekstbreedte('00E02 / MV: 02', 150)).toBeGreaterThan(1300);
+  });
+  it('writes box, frame and rotated text on their own layers', () => {
+    const dxf = schrijfDxf([], { annotaties: tagAnnotaties([g], { onderdelen, perSnede: { P: '.' } }) });
+    for (const laag of ['WANDTAG', 'WANDTAG_KADER', 'WANDTAG_VLAK']) expect(dxf).toContain(`\n${laag}\n`);
+    expect(dxf).toContain('\nSOLID\n');
+    expect(dxf).toMatch(/\n 50\n90(\.0)?\n/);
+  });
+});

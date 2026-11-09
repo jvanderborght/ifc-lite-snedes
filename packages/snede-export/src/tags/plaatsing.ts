@@ -1,0 +1,179 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/**
+ * Element tags on a laid-out sheet, like the labels in an hsbCAD plan: per
+ * element that a section cuts, its text in a white box with a red frame.
+ *
+ * - Only elements with cut lines in that drawing get a tag, and only those
+ *   whose name matches the section's filter (no filter: no tags).
+ * - Position: the centre of the element's cut lines, measured along and
+ *   across their main direction.
+ * - Walls: the text runs along the wall, never upside down. Floors and roofs:
+ *   always horizontal.
+ * Sizes are model mm, like the other annotations.
+ */
+
+import type { GeplaatsteTekening } from '../blad.js';
+import type { Punt } from '../dxf/r2000.js';
+import type { Annotatie } from '../markering.js';
+import type { TagElement } from './elementen.js';
+
+export interface TagOpties {
+  /** Part id -> element (see `tagElementen`). */
+  onderdelen: ReadonlyMap<number, TagElement>;
+  /**
+   * Per section name: regular expression on the element name. Sections
+   * without an entry get no tags.
+   */
+  perSnede: Readonly<Record<string, string>>;
+  /** Text height in mm. Default 150 (hsbCAD's default label size). */
+  teksthoogte?: number;
+}
+
+export const STANDAARD_TAGHOOGTE = 150;
+
+/** Arial advance widths in em for the characters tags use most; others get `ANDERE`. */
+const ARIAL_EM: Readonly<Record<string, number>> = {
+  ' ': 0.278, '.': 0.278, ',': 0.278, ':': 0.278, ';': 0.278, '/': 0.278, '|': 0.26, '!': 0.278, "'": 0.191,
+  '-': 0.333, '_': 0.556, '(': 0.333, ')': 0.333, I: 0.278, J: 0.5, M: 0.833, W: 0.944, i: 0.222, l: 0.222,
+  m: 0.833, w: 0.722, f: 0.278, t: 0.278, r: 0.333, j: 0.222,
+};
+const ANDERE = { cijfer: 0.556, hoofdletter: 0.667, kleine: 0.556 };
+/** Arial cap height in em: a DXF TEXT height is the cap height, not the em size. */
+const ARIAL_KAPHOOGTE = 0.716;
+
+/**
+ * Approximate width of Arial text for a given DXF text height. No font
+ * metrics are available here; the box only needs to fit around the text.
+ */
+export function tekstbreedte(tekst: string, hoogte: number): number {
+  let em = 0;
+  for (const c of tekst) {
+    em += ARIAL_EM[c] ?? (/[0-9]/.test(c) ? ANDERE.cijfer : /[A-Z]/.test(c) ? ANDERE.hoofdletter : ANDERE.kleine);
+  }
+  return (em / ARIAL_KAPHOOGTE) * hoogte;
+}
+
+/** Main direction of a set of segments in degrees, folded to (-90, 90]. */
+export function hoofdrichting(segmenten: ReadonlyArray<{ a: Punt; b: Punt }>): number {
+  let c = 0;
+  let s = 0;
+  for (const { a, b } of segmenten) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    if (l2 === 0) continue;
+    // Doubled angle, weighted by length: opposite directions add up instead of cancelling.
+    c += (dx * dx - dy * dy) / Math.sqrt(l2);
+    s += (2 * dx * dy) / Math.sqrt(l2);
+  }
+  let graden = (Math.atan2(s, c) / 2) * (180 / Math.PI);
+  if (graden <= -90 + 1e-9) graden += 180;
+  if (graden > 90) graden -= 180;
+  return graden;
+}
+
+/** Centre of the segments, measured along and across direction `graden`. */
+function midden(segmenten: ReadonlyArray<{ a: Punt; b: Punt }>, graden: number): Punt {
+  const r = (graden * Math.PI) / 180;
+  const u = { x: Math.cos(r), y: Math.sin(r) };
+  const w = { x: -u.y, y: u.x };
+  let u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+  for (const { a, b } of segmenten) {
+    for (const p of [a, b]) {
+      const pu = p.x * u.x + p.y * u.y;
+      const pw = p.x * w.x + p.y * w.y;
+      u0 = Math.min(u0, pu); u1 = Math.max(u1, pu);
+      w0 = Math.min(w0, pw); w1 = Math.max(w1, pw);
+    }
+  }
+  const mu = (u0 + u1) / 2;
+  const mw = (w0 + w1) / 2;
+  return { x: u.x * mu + w.x * mw, y: u.y * mu + w.y * mw };
+}
+
+/** Frame corners of a tag centred on `p`, counter-clockwise. */
+export function tagKader(tekst: string, p: Punt, graden: number, hoogte: number): Punt[] {
+  const marge = 0.35 * hoogte;
+  const hb = tekstbreedte(tekst, hoogte) / 2 + marge;
+  const hh = hoogte / 2 + marge;
+  const r = (graden * Math.PI) / 180;
+  const u = { x: Math.cos(r), y: Math.sin(r) };
+  const w = { x: -u.y, y: u.x };
+  const hoek = (su: number, sw: number): Punt => ({
+    x: p.x + u.x * su * hb + w.x * sw * hh, y: p.y + u.y * su * hb + w.y * sw * hh,
+  });
+  return [hoek(-1, -1), hoek(1, -1), hoek(1, 1), hoek(-1, 1)];
+}
+
+/** Do two convex polygons overlap (separating axis test)? Touching counts as apart. */
+export function overlappen(a: Punt[], b: Punt[]): boolean {
+  for (const veelhoek of [a, b]) {
+    for (let i = 0; i < veelhoek.length; i++) {
+      const p = veelhoek[i];
+      const q = veelhoek[(i + 1) % veelhoek.length];
+      const n = { x: p.y - q.y, y: q.x - p.x };
+      const proj = (v: Punt[]): [number, number] => {
+        let lo = Infinity, hi = -Infinity;
+        for (const c of v) { const d = c.x * n.x + c.y * n.y; lo = Math.min(lo, d); hi = Math.max(hi, d); }
+        return [lo, hi];
+      };
+      const [a0, a1] = proj(a);
+      const [b0, b1] = proj(b);
+      if (a1 <= b0 + 1e-6 || b1 <= a0 + 1e-6) return false;
+    }
+  }
+  return true;
+}
+
+/** One tag: white box, red frame, text; in that order so the text ends on top. */
+export function tagAnnotatie(tekst: string, p: Punt, graden: number, hoogte: number): Annotatie[] {
+  const kader = tagKader(tekst, p, graden, hoogte);
+  return [
+    { soort: 'vlak', laag: 'tagvlak', punten: kader },
+    { soort: 'veelhoek', laag: 'tagkader', punten: kader },
+    { soort: 'tekst', laag: 'tag', p, hoogte, waarde: tekst, rotatie: graden },
+  ];
+}
+
+/** Tags for every drawing on the sheet. */
+export function tagAnnotaties(geplaatst: GeplaatsteTekening[], opties: TagOpties): Annotatie[] {
+  const h = opties.teksthoogte ?? STANDAARD_TAGHOOGTE;
+  const uit: Annotatie[] = [];
+  for (const t of geplaatst) {
+    const patroon = opties.perSnede[t.vlak.naam];
+    if (patroon === undefined) continue;
+    const filter = new RegExp(patroon);
+    const perElement = new Map<number, { element: TagElement; segmenten: { a: Punt; b: Punt }[] }>();
+    for (const l of t.lijnen) {
+      if (l.soort !== 'snede') continue;
+      const element = opties.onderdelen.get(l.entityId);
+      if (!element || !element.tekst || !filter.test(element.naam)) continue;
+      const e = perElement.get(element.elementId) ?? { element, segmenten: [] };
+      e.segmenten.push(l);
+      perElement.set(element.elementId, e);
+    }
+    const d = t.verschuiving;
+    const geplaatsteKaders: Punt[][] = [];
+    const volgorde = [...perElement.values()].sort((a, b) => a.element.naam.localeCompare(b.element.naam, undefined, { numeric: true }));
+    for (const { element, segmenten } of volgorde) {
+      const graden = element.vlak ? 0 : hoofdrichting(segmenten);
+      const m = midden(segmenten, graden);
+      const p0 = { x: m.x + d.x, y: m.y + d.y };
+      // Overlaps an earlier tag (parallel walls side by side): slide along the
+      // element by one tag length at a time, alternating sides; else keep the centre.
+      const r = (graden * Math.PI) / 180;
+      const stap = tekstbreedte(element.tekst, h) + 1.2 * h;
+      let p = p0;
+      for (const k of [0, 1, -1, 2, -2]) {
+        const kandidaat = { x: p0.x + Math.cos(r) * k * stap, y: p0.y + Math.sin(r) * k * stap };
+        if (!geplaatsteKaders.some((g) => overlappen(g, tagKader(element.tekst, kandidaat, graden, h)))) { p = kandidaat; break; }
+      }
+      geplaatsteKaders.push(tagKader(element.tekst, p, graden, h));
+      uit.push(...tagAnnotatie(element.tekst, p, graden, h));
+    }
+  }
+  return uit;
+}

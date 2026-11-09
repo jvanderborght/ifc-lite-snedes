@@ -17,6 +17,7 @@ import type { Snedevlak } from './vlak.js';
 import { geometrieUitDiagnose, type ExportVerslag, type SnedeVerslag } from './verslag.js';
 import { herstelOnderdelen, type HerstelStore } from './herstel.js';
 import type { ZichtOpties } from './zicht/index.js';
+import { tagAnnotaties, type TagOpties } from './tags/plaatsing.js';
 
 export interface ExportOpties {
   /** Element ids hidden in the viewer; left out of the export. */
@@ -32,6 +33,8 @@ export interface ExportOpties {
    * model with its id offset. Without it, ifc-lite's meshes are used as is.
    */
   herstel?: { store: HerstelStore; idOffset: number }[];
+  /** Element tags per section (see tags/plaatsing.ts). Default: none. */
+  tags?: TagOpties;
 }
 
 /**
@@ -106,7 +109,8 @@ export async function exporteer(
 
   const geplaatst = legBladAan(tekeningen, opties.blad);
   geplaatst.forEach((g, i) => { snedes[i].isPlan = g.isPlan; });
-  const dxf = schrijfDxf(bladLijnen(geplaatst), { ...opties.dxf, annotaties: annotaties(geplaatst, opties.annotatie) });
+  const tags = opties.tags ? tagAnnotaties(geplaatst, opties.tags) : [];
+  const dxf = schrijfDxf(bladLijnen(geplaatst), { ...opties.dxf, annotaties: [...annotaties(geplaatst, opties.annotatie), ...tags] });
 
   return {
     dxf,
