@@ -16,6 +16,10 @@ interface FakeEntity {
   information?: string;
   level?: string;
   children?: number[];
+  /** Openings voiding this element (IfcRelVoidsElement). */
+  voids?: number[];
+  /** Doors/windows filling this opening (IfcRelFillsElement). */
+  fills?: number[];
 }
 
 function fakeStore(entities: Record<number, FakeEntity>): MontageStore {
@@ -33,6 +37,8 @@ function fakeStore(entities: Record<number, FakeEntity>): MontageStore {
     },
     relationships: {
       getRelated: (id, rel, direction) => {
+        if (rel === RelationshipType.VoidsElement) return direction === 'forward' ? entities[id]?.voids ?? [] : [];
+        if (rel === RelationshipType.FillsElement) return direction === 'forward' ? entities[id]?.fills ?? [] : [];
         if (rel !== RelationshipType.Aggregates) return [];
         if (direction === 'forward') return entities[id]?.children ?? [];
         const p = parentOf.get(id);
@@ -107,6 +113,18 @@ describe('planMontage', () => {
   });
   it('collects every aggregated part, nested ones included', () => {
     assert.deepEqual(sorted(plan.steps[1].elements[0].partIds), [1, 10, 11, 18]);
+  });
+  it('takes the door filling an opening of the wall with the wall', () => {
+    const withDoor = planMontage(fakeStore({
+      1: { type: 'IFCWALL', name: '00I03', children: [10, 11] },
+      10: { type: 'IFCBEAM', name: 'stijl', voids: [20] },
+      11: { type: 'IFCDOOR', name: '' },
+      // hsbCAD's second copy of the door: in the storey only, filling the wall's opening.
+      20: { type: 'IFCOPENINGELEMENT', name: '', fills: [30] },
+      30: { type: 'IFCDOOR', name: '974x2501' },
+      40: { type: 'IFCBEAM', name: 'losse balk' },
+    }));
+    assert.deepEqual(sorted(withDoor.steps[0].elements[0].partIds), [1, 10, 11, 20, 30]);
   });
   it('keeps anchors as unnumbered and information-only elements as excluded', () => {
     assert.deepEqual(plan.unnumbered.map((e) => e.name), ['02 L-ANKERS 001']);

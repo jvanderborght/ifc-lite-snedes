@@ -116,14 +116,26 @@ export function assemblyNumber(name: string, information: string, descriptionTex
   return null;
 }
 
-/** The element and its aggregated descendants, stopping at nested elements (they get their own step). */
+/**
+ * What comes from one element: its aggregated descendants, the openings cut
+ * into any of them (`IfcRelVoidsElement`) and the doors and windows filling
+ * those openings (`IfcRelFillsElement`). hsbCAD exports a door or window
+ * twice: once aggregated under the wall, once only in the storey but filling
+ * the wall's opening; without the second path that copy stands from step 0.
+ * Stops at nested elements (they get their own step).
+ */
 function partsOf(store: MontageStore, elementId: number, elementIds: ReadonlySet<number>): number[] {
   const out = [elementId];
   const stack = [elementId];
   const seen = new Set(stack);
+  const related = (id: number): number[] => [
+    ...store.relationships.getRelated(id, RelationshipType.Aggregates, 'forward'),
+    ...store.relationships.getRelated(id, RelationshipType.VoidsElement, 'forward'),
+    ...store.relationships.getRelated(id, RelationshipType.FillsElement, 'forward'),
+  ];
   while (stack.length) {
     const id = stack.pop() as number;
-    for (const child of store.relationships.getRelated(id, RelationshipType.Aggregates, 'forward')) {
+    for (const child of related(id)) {
       if (seen.has(child) || elementIds.has(child)) continue;
       seen.add(child);
       out.push(child);
