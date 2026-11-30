@@ -131,6 +131,7 @@ export const ribbonToolbarEn = {
   'ribbon.analyze.dataGroup': 'Data',
   'ribbon.analyze.costTooltip': 'IFC 5D cost inspector',
   'ribbon.analyze.wallAnalysisTooltip': 'Wood percentage (NPR 2068) and wall area per wall',
+  'ribbon.analyze.montageTooltip': 'Play the assembly order (MV numbers) step by step',
   'ribbon.analyze.listsTooltip': 'Entity lists',
   'ribbon.analyze.scheduleTooltip': 'Construction schedule (Gantt)',
   'ribbon.analyze.chartsTooltip': 'Charts bound to the model — click a bar to select it in 3D',

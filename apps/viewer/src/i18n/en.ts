@@ -109,6 +109,7 @@ import { webgpuTroubleshootingEn } from './catalogues/webgpu-troubleshooting.en'
 import { scriptPanelEn } from './catalogues/script-panel.en';
 import { zonesPanelEn } from './catalogues/zones-panel.en';
 import { wallAnalysisEn } from './catalogues/wall-analysis.en';
+import { montageEn } from './catalogues/montage.en';
 
 /** English is assembled from feature catalogues so no locale becomes a monolith. */
 export const en = {
@@ -219,6 +220,7 @@ export const en = {
   ...miscPanelsAEn,
   ...sheetsPdfEn,
   ...wallAnalysisEn,
+  ...montageEn,
 } as const;
 
 export type TranslationKey = keyof typeof en;

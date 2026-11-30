@@ -20,7 +20,7 @@
 // lucide only, never `@/icons`: the store imports this module, so it sits in
 // the viewer-embed bundle too, which has no unplugin-icons resolver for the
 // `~icons/viewer/*` virtual modules (#6315 broke that build).
-import { BarChart3, Box, BrickWall, CalendarRange, ClipboardCheck, Cloud, Coins, Crosshair, DraftingCompass, FileText, FileWarning, GitBranch, GitCompareArrows, History, Info, Layers as LayersIcon, ListTree, MessageSquare, Move3d, Palette, PencilRuler, Presentation, Puzzle, Ruler, Scan, Scissors, Sun, Table2, Terminal, type LucideIcon, Users, Workflow } from 'lucide-react';
+import { BarChart3, Box, BrickWall, CalendarRange, Clapperboard, ClipboardCheck, Cloud, Coins, Crosshair, DraftingCompass, FileText, FileWarning, GitBranch, GitCompareArrows, History, Info, Layers as LayersIcon, ListTree, MessageSquare, Move3d, Palette, PencilRuler, Presentation, Puzzle, Ruler, Scan, Scissors, Sun, Table2, Terminal, type LucideIcon, Users, Workflow } from 'lucide-react';
 import type { TranslationKey } from '@/i18n';
 
 /** Every panel reachable from the unified sidebar rail. `properties` is the
@@ -60,7 +60,8 @@ export type WorkspacePanelId =
   | 'model'
   | 'changeSets'
   | 'sections'
-  | 'wallAnalysis';
+  | 'wallAnalysis'
+  | 'montage';
 
 /** Shared task grouping for the rail, ribbon panel browser, and palette commands (#5873). */
 export type PanelGroup = 'coordinate' | 'check' | 'quantify' | 'automate' | 'site' | 'author';
@@ -209,6 +210,9 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
   // wall face area (@ifc-lite/wand-oppervlak), fork feature. APPENDED (no Alt
   // shortcut). Flag-free like 'cost': docks in the right pane, wide for its table.
   { id: 'wallAnalysis', titleKey: 'wallAnalysis.title', Icon: BrickWall, group: 'quantify', region: 'side', prefersWide: true },
+  // Assembly animation from the element numbers (MV), fork feature. APPENDED
+  // (no Alt shortcut). While open, a playback bar shows in the viewport.
+  { id: 'montage', titleKey: 'montage.title', Icon: Clapperboard, group: 'site', region: 'side' },
 ];
 
 // The bottom strip (Script / Schedule / Lists) is table-driven; the id union and

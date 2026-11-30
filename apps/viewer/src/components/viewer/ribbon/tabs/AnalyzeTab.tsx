@@ -4,7 +4,7 @@
 
 /** Ribbon Analyze tab. Panel shortcuts and the browser share registry groups (#5873). */
 import type { ElementType } from 'react';
-import { Issue, List, Compare, Layer, Clash, Check, Script, Schedule, Coloring, Zones, LoadReport, Chart, Document, Cost, Flow, Drawing, WallAnalysis } from '@/icons';
+import { Issue, List, Compare, Layer, Clash, Check, Script, Schedule, Coloring, Zones, LoadReport, Chart, Document, Cost, Flow, Drawing, WallAnalysis, Montage } from '@/icons';
 import { useViewerStore } from '@/store';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useWorkspacePanelControls } from '../../toolbar/useWorkspacePanelControls';
@@ -57,6 +57,7 @@ export function AnalyzeTab() {
     { id: 'loadReport', commandId: 'panel:loadReport', icon: LoadReport, tooltipKey: 'ribbon.analyze.loadReportTooltip' },
     { id: 'cost', commandId: 'panel:cost', icon: Cost, tooltipKey: 'ribbon.analyze.costTooltip' },
     { id: 'wallAnalysis', commandId: 'panel:wallAnalysis', icon: WallAnalysis, tooltipKey: 'ribbon.analyze.wallAnalysisTooltip' },
+    { id: 'montage', commandId: 'panel:montage', icon: Montage, tooltipKey: 'ribbon.analyze.montageTooltip' },
     { id: 'lists', commandId: 'panel:lists', icon: List },
     { id: 'gantt', commandId: 'panel:gantt', icon: Schedule, tooltipKey: 'ribbon.analyze.scheduleTooltip' },
     { id: 'charts', commandId: 'panel:charts', icon: Chart, tooltipKey: 'ribbon.analyze.chartsTooltip' },

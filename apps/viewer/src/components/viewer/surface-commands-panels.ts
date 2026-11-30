@@ -4,7 +4,7 @@
 
 /** Static panel palette entries. Dynamic extension and export rows stay with their providers. */
 import {
-  BarChart3, Box, BrickWall, CalendarClock, ClipboardCheck, Cloud, Coins, Crosshair,
+  BarChart3, Box, BrickWall, CalendarClock, Clapperboard, ClipboardCheck, Cloud, Coins, Crosshair,
   FileCode2, FileSpreadsheet, FileText, FileWarning, GitBranch, GitCompareArrows,
   History, Layout, Layers, MessageSquare, Palette, PencilLine, PencilRuler, Puzzle,
   Ruler, Scan, Sparkles, TreeDeciduous, Users, Workflow,
@@ -87,6 +87,7 @@ export const PANEL_SURFACE_COMMANDS = [
   rightCommand('panel:changeSets', 'changeSets', 'change set changeset edits group active export import share discard', GitBranch, true),
   rightCommand('panel:cost', 'cost', '5d cost schedule item quantity budget estimate', Coins, true),
   rightCommand('panel:wallAnalysis', 'wallAnalysis', 'wall analysis timber wood percentage npr 2068 wall area hsbcad', BrickWall, true),
+  rightCommand('panel:montage', 'montage', 'assembly animation montage order mv sequence playback video hsbcad', Clapperboard, true),
   {
     id: 'panel:chat', panelId: 'script', panelGroup: panelGroupFor('script'),
     labelKey: 'commandPalette.panel.chat.label', searchLabel: 'AI Chat',

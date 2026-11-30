@@ -3,13 +3,52 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Dutch (partial). Only the wall-analysis panel is translated so far; every
- * other key falls back to English one by one (see `../README.md`).
+ * Dutch (partial). Only the fork panels (wall analysis, assembly) are
+ * translated so far; every other key falls back to English one by one (see
+ * `../README.md`).
  */
 
 import type { Catalogue } from '../registry';
 
 export default {
+  'montage.title': 'Montage',
+  'montage.close': 'Sluiten',
+  'montage.intro': 'Speelt de montagevolgorde van wanden, vloeren en daken stap voor stap af. De volgorde komt uit het elementnummer (00E05: bouwlaag 00, type E, vijfde element), of uit Additional information › Information als de tekenaar daar een andere volgorde opgaf.',
+  'montage.summary': { one: '{count} stap.', other: '{count} stappen.' },
+  'montage.sourceCode': 'Volgorde uit de elementnummers.',
+  'montage.sourceInformation': 'Volgorde deels uit Information of Description.',
+  'montage.noSteps': 'Geen genummerde wanden, vloeren of daken in dit model.',
+  'montage.showUnnumbered': { one: 'Element zonder nummer van bij de start tonen ({count}, bv. ankers)', other: 'Elementen zonder nummer van bij de start tonen ({count}, bv. ankers)' },
+  'montage.previousGrey': 'Vorige stappen grijs',
+  'montage.excluded': 'Nooit getoond (enkel ter info): {names}',
+  'montage.stepList': 'Montagestappen',
+  'montage.stepStart': 'Start: ankers en fundering',
+  'montage.stepLabel': 'MV {mv} · {elements}',
+  'montage.stepCounter': '{step} / {total}',
+  'montage.mv': 'MV {mv}',
+  'montage.begin': 'Begin',
+  'montage.stepBack': 'Stap terug',
+  'montage.play': 'Afspelen',
+  'montage.pause': 'Pauze',
+  'montage.step': 'Stap',
+  'montage.end': 'Einde',
+  'montage.timeline': 'Tijdlijn',
+  'montage.speed': 'Snelheid',
+  'montage.followCamera': 'Volgen',
+  'montage.followCameraTitle': 'Camera naar het element van elke stap draaien',
+  'montage.record': 'Opnemen',
+  'montage.recording': 'Opname…',
+  'montage.recordTitle': 'De animatie vanaf de start opnemen als WebM-video',
+  'montage.recordStop': 'Opname stoppen en video bewaren',
+  'montage.recordUnsupported': 'Deze browser kan geen video opnemen',
+  'montage.videoFileName': 'montage',
+  'montage.kind.exterior': 'Buitenwand',
+  'montage.kind.interior': 'Binnenwand',
+  'montage.kind.party': 'Woningscheidend',
+  'montage.kind.beam': 'Balk (A-nummer)',
+  'montage.kind.floor': 'Vloer',
+  'montage.kind.roof': 'Dak',
+  'montage.kind.loose': 'Losse levering',
   'wallAnalysis.title': 'Wandanalyse',
   'wallAnalysis.close': 'Sluiten',
   'wallAnalysis.intro': 'Eén rij per wand: het houtpercentage volgens NPR 2068 en de netto wandoppervlakte. Het houtpercentage vraagt zone-informatie op de onderdelen van de wand (pset Data, eigenschap Zone, zoals hsbCAD exporteert).',

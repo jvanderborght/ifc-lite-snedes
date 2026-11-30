@@ -22,7 +22,9 @@ describe('WORKSPACE_PANELS — wall analysis panel registration', () => {
     assert.equal(WORKSPACE_PANELS.some((p) => (p.id as string) === 'timberFraction'), false);
   });
 
-  it('is appended last', () => {
-    assert.equal(WORKSPACE_PANELS[WORKSPACE_PANELS.length - 1].id, 'wallAnalysis');
+  it('is appended after the upstream panels (only later fork panels follow)', () => {
+    const ids = WORKSPACE_PANELS.map((p) => p.id);
+    assert.ok(ids.indexOf('wallAnalysis') > ids.indexOf('sections'));
+    assert.deepEqual(ids.slice(ids.indexOf('wallAnalysis') + 1), ['montage']);
   });
 });

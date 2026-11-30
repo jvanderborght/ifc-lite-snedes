@@ -85,5 +85,6 @@ export { default as Move } from '~icons/viewer/move';
 export { default as FollowWork } from '~icons/viewer/follow-work';
 export { default as Cost } from '~icons/viewer/cost';
 export { default as WallAnalysis } from '~icons/viewer/wall-analysis';
+export { default as Montage } from '~icons/viewer/montage';
 export { default as HsbZones } from '~icons/viewer/hsb-zones';
 export { default as Settings } from '~icons/viewer/settings';

@@ -33,6 +33,7 @@ import { ViewportLoadingCard } from './ViewportLoadingCard';
 import { ViewportLoadErrorCard } from './ViewportLoadErrorCard';
 import { SectionParkedChip } from './tools/SectionParkedChip';
 import { MeasurementsVisibilityChip } from './tools/MeasurementsVisibilityChip';
+import { MontageToolbar } from './montage/MontageToolbar';
 
 /**
  * Overlay chrome drawn on top of the 3D viewport.
@@ -185,6 +186,7 @@ export function ViewportOverlays({
       {hasLoadError ? <ViewportLoadErrorCard /> : <ViewportLoadingCard />}
       <SectionParkedChip />
       <MeasurementsVisibilityChip />
+      <MontageToolbar />
       <FlySpeedIndicator />
       <OrbitPivotMarker />
       {/* Touch navigation stays available on mobile. The desktop ribbon

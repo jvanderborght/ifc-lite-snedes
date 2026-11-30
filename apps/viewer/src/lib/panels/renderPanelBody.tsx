@@ -38,6 +38,7 @@ import { PlacementPanel } from '@/components/viewer/placement/PlacementPanel';
 import { ModelInspectorPanel } from '@/components/viewer/model-inspector/ModelInspectorPanel';
 import { useViewerStore } from '@/store';
 import { WallAnalysisPanel } from '@/components/viewer/wall-analysis/WallAnalysisPanel';
+import { MontagePanel } from '@/components/viewer/montage/MontagePanel';
 // Lazy: the Layers panel pulls in @ifc-lite/merge (engine + blake3); a
 // dynamic chunk keeps it out of the initial bundle until first opened.
 const LayersPanel = lazy(() =>
@@ -170,5 +171,6 @@ export function renderPanelBody(id: WorkspacePanelId, onClose: () => void): Reac
     case 'changeSets': return <ChangeSetPanel onClose={onClose} />;
     case 'sections': return <SectionsPanelBody onClose={onClose} />;
     case 'wallAnalysis': return <WallAnalysisPanel onClose={onClose} />;
+    case 'montage': return <MontagePanel onClose={onClose} />;
   }
 }

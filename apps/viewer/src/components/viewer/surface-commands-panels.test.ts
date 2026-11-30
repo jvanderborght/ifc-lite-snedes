@@ -15,7 +15,7 @@ const PANEL_IDS = [
   'panel:script', 'panel:lists', 'panel:gantt', 'panel:charts', 'panel:flow',
   'panel:document', 'panel:drawing', 'panel:properties', 'panel:tree',
   'panel:bcf', 'panel:ids', 'panel:clash', 'panel:compare', 'panel:changes', 'panel:model', 'panel:changeSets',
-  'panel:cost', 'panel:wallAnalysis', 'panel:chat', 'panel:lens', 'panel:layers', 'panel:sources',
+  'panel:cost', 'panel:wallAnalysis', 'panel:montage', 'panel:chat', 'panel:lens', 'panel:layers', 'panel:sources',
   'panel:zones', 'panel:loadReport', 'panel:pointclouds', 'panel:measurements',
   'panel:appearance', 'panel:collab', 'panel:extensions',
 ] as const;

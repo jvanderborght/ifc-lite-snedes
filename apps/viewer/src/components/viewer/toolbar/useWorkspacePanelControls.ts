@@ -238,6 +238,7 @@ export function useWorkspacePanelControls(surface?: UiSurface) {
     if (sidebarActivePanel === 'changeSets') panels.add('changeSets');
     if (sidebarActivePanel === 'cost') panels.add('cost');
     if (sidebarActivePanel === 'wallAnalysis') panels.add('wallAnalysis');
+    if (sidebarActivePanel === 'montage') panels.add('montage');
     if (analysisExtensionState.activeId) panels.add(analysisExtensionState.activeId);
     return panels;
   }, [
