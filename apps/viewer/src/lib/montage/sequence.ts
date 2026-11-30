@@ -162,6 +162,8 @@ export function planMontage(store: MontageStore, types: readonly string[] = ELEM
     const name = store.entities.getName(id).trim();
     const psets = store.getProperties(id);
     const partIds = partsOf(store, id, elementIds);
+    // Empty placeholders (hsbCAD multiwall: nameless walls without parts) are no assembly step.
+    if (!name && partIds.length === 1) continue;
     if (isInfoOnly(name, psets)) { excluded.push({ id, name, partIds }); continue; }
     const number = assemblyNumber(name, propertyValue(psets, 'Additional information', 'Information'), description(store, id));
     if (!number) { unnumbered.push({ id, name, partIds }); continue; }

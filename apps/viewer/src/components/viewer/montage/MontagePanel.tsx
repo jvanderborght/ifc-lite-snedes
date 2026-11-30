@@ -9,14 +9,16 @@
  * view; closing it restores the model.
  */
 
-import { useEffect, useMemo, useRef } from 'react';
-import { Clapperboard, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarRange, Clapperboard, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useMontageStore } from '@/lib/montage/montage-store';
 import { MONTAGE_KINDS, type MontageKind } from '@/lib/montage/sequence';
 import { useMontagePlan } from './useMontage';
+import { removeMontageFromGantt, showMontageInGantt, type ShowInGanttResult } from './montageGantt';
 
 export function MontagePanel({ onClose }: { onClose?: () => void }) {
   const { t } = useTranslation();
@@ -31,8 +33,10 @@ export function MontagePanel({ onClose }: { onClose?: () => void }) {
 
   useEffect(() => {
     setActive(true);
-    return () => setActive(false);
+    return () => { setActive(false); removeMontageFromGantt(); };
   }, [setActive]);
+
+  const [ganttResult, setGanttResult] = useState<ShowInGanttResult | null>(null);
 
   const counts = useMemo(() => {
     const out = new Map<MontageKind, number>();
@@ -76,6 +80,15 @@ export function MontagePanel({ onClose }: { onClose?: () => void }) {
           <input type="checkbox" checked={previous === 'grey'} onChange={(e) => patch({ previous: e.target.checked ? 'grey' : 'material' })} />
           {t('montage.previousGrey')}
         </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" disabled={plan.steps.length === 0} title={t('montage.showInGanttTitle')}
+            onClick={() => setGanttResult(showMontageInGantt(t('montage.ganttScheduleName')))}>
+            <CalendarRange className="mr-1 h-3.5 w-3.5" />
+            {t('montage.showInGantt')}
+          </Button>
+          {ganttResult === 'hasSchedule' && <span className="text-muted-foreground">{t('montage.ganttHasSchedule')}</span>}
+          {ganttResult === 'noModel' && <span className="text-muted-foreground">{t('montage.ganttNoModel')}</span>}
+        </div>
         {plan.excluded.length > 0 && (
           <p className="text-muted-foreground">{t('montage.excluded', { names: plan.excluded.map((e) => e.name).join(', ') })}</p>
         )}

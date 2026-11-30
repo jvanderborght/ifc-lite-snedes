@@ -92,6 +92,7 @@ describe('planMontage', () => {
     5: { type: 'IFCSLAB', name: '02 L-ANKERS 001', children: [15] },
     6: { type: 'IFCSLAB', name: '00 - LEVEREN DOOR BOTS', level: '60 Ter info - niet meeleveren', children: [16] },
     7: { type: 'IFCSLAB', name: '01R04', rawDescription: '1', children: [17] },
+    8: { type: 'IFCWALL', name: '' },
     10: { type: 'IFCBEAM', name: 'stijl', children: [18] },
     11: { type: 'IFCPLATE', name: 'plaat' },
     12: { type: 'IFCBEAM', name: 'stijl' },

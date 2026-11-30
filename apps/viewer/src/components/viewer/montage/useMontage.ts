@@ -16,6 +16,7 @@ import { mergePlans, planMontage, type MontagePlan, type MontageStore } from '@/
 import { montageFrame } from '@/lib/montage/frame';
 import { BASE_STEP_MS, useMontageStore } from '@/lib/montage/montage-store';
 import { followStep } from './montageFollow';
+import { useMontageGanttSync } from './montageGantt';
 
 export const MONTAGE_LAYER_ID = 'montage';
 /** Above the schedule animation (100) and chart colours. */
@@ -55,6 +56,7 @@ export function useMontagePlayback(plan: MontagePlan): void {
   const { active, step, playing, speed, kinds, showUnnumbered, previous, followCamera, setStepCount } = useMontageStore();
 
   useEffect(() => { setStepCount(plan.steps.length); }, [plan, setStepCount]);
+  useMontageGanttSync(plan);
 
   useEffect(() => {
     const viewer = useViewerStore.getState();
