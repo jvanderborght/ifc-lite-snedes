@@ -5,7 +5,7 @@
 /**
  * Assembly animation wiring: the plan of the loaded models (federated global
  * ids), the 'montage' overlay layer for the current step, the playback timer
- * and the optional camera follow. The overlay compositor in ViewerLayout does
+ * and the optional camera follow (`montageFollow.ts`). The overlay compositor in ViewerLayout does
  * the actual hide/colour writes, exactly as for the 4D schedule animation.
  */
 
@@ -15,6 +15,7 @@ import { getAllModelEntries } from '@/sdk/adapters/model-compat';
 import { mergePlans, planMontage, type MontagePlan, type MontageStore } from '@/lib/montage/sequence';
 import { montageFrame } from '@/lib/montage/frame';
 import { BASE_STEP_MS, useMontageStore } from '@/lib/montage/montage-store';
+import { followStep } from './montageFollow';
 
 export const MONTAGE_LAYER_ID = 'montage';
 /** Above the schedule animation (100) and chart colours. */
@@ -65,8 +66,12 @@ export function useMontagePlayback(plan: MontagePlan): void {
       hiddenIds: frame.hiddenIds,
       colorOverrides: frame.colorOverrides.size ? frame.colorOverrides : null,
     });
-    if (followCamera && frame.currentIds.length) viewer.cameraCallbacks?.frameEntities?.(frame.currentIds);
-  }, [active, plan, step, kinds, showUnnumbered, previous, followCamera]);
+  }, [active, plan, step, kinds, showUnnumbered, previous]);
+
+  // Follow on a step change only, not when a filter or the colours change.
+  useEffect(() => {
+    if (active && followCamera && step > 0) followStep(plan, step);
+  }, [active, plan, step, followCamera]);
 
   useEffect(() => () => { useViewerStore.getState().removeOverlayLayer(MONTAGE_LAYER_ID); }, []);
 
