@@ -132,7 +132,8 @@ async function bronOnderdelen(regel) {
 for (const pad of modellen) {
   const t0 = performance.now();
   const { store, resultaat } = await laad(pad);
-  const onderdelen = tagElementen(store, set.sjabloon ? { sjabloon: set.sjabloon } : {});
+  // "tagtypen": STEP types that are elements (default walls/slabs/roofs; e.g. ["IFCELEMENTASSEMBLY"] for Vertex BD).
+  const onderdelen = tagElementen(store, { ...(set.sjabloon ? { sjabloon: set.sjabloon } : {}), ...(set.tagtypen ? { typen: set.tagtypen } : {}) });
   const assen = leesAssen(store);
   const { snedes, knip } = voorModel(pad);
   const perSnede = Object.fromEntries(snedes.filter((s) => s.tags).map((s) => [s.naam, s.tags]));

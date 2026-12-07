@@ -20,6 +20,8 @@ export interface TagStore {
     getName(id: number): string;
     getDescription(id: number): string;
     getTypeName(id: number): string;
+    /** IfcObject.ObjectType; optional (older stores). */
+    getObjectType?(id: number): string;
   };
   entityIndex: { byType: { get(key: string): number[] | undefined } };
   relationships: {
@@ -54,6 +56,16 @@ export interface TagElementOpties {
 
 export const STANDAARD_TAGTYPEN = ['IFCWALL', 'IFCWALLSTANDARDCASE', 'IFCWALLELEMENTEDCASE', 'IFCSLAB', 'IFCROOF'];
 const VLAKTYPEN = new Set(['IFCSLAB', 'IFCROOF']);
+/**
+ * Exports that put every element in an `IfcElementAssembly` (e.g. Vertex BD: ObjectType
+ * WALLELEMENT / FLOORELEMENT) mark floors and roofs only through ObjectType.
+ */
+const VLAK_OBJECTTYPE = /FLOOR|ROOF|SLAB/i;
+
+function isVlak(store: TagStore, id: number): boolean {
+  if (VLAKTYPEN.has(store.entities.getTypeName(id).toUpperCase())) return true;
+  return VLAK_OBJECTTYPE.test(store.entities.getObjectType?.(id) ?? '');
+}
 
 export function propertyWaarde(psets: Psets, pset: string, eigenschap: string): string {
   for (const p of psets) {
@@ -89,7 +101,7 @@ export function tagElementen(store: TagStore, opties: TagElementOpties = {}): Ma
       const punt = veld.lastIndexOf('.');
       return punt < 0 ? '' : propertyWaarde(psets, veld.slice(0, punt), veld.slice(punt + 1));
     });
-    const element: TagElement = { elementId, naam, tekst, vlak: VLAKTYPEN.has(store.entities.getTypeName(elementId).toUpperCase()) };
+    const element: TagElement = { elementId, naam, tekst, vlak: isVlak(store, elementId) };
     const stapel = [elementId];
     const gezien = new Set(stapel);
     while (stapel.length) {
